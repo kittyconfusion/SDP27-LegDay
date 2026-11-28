@@ -4,15 +4,17 @@ use heapless::String;
 // Do we want a global ErrorType enum for errors that we want to display / report to the end user?
 // Could have a short buffer of ErrorTypes that can be read out by both GPIO and Networking threads
 
-#[derive(PartialEq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct GlobalConfig {
-    is_sd_recording: bool,                // SD card recording enabled
-    is_sd_readback: bool,                 // Reading back sensor data from the sd card
-    is_serial_classifier_recording: bool, // Are we dumping classification data to the serial bus
-    is_networking: bool,                  // Is the network thread running
-    is_classifying: bool,                 // Is the classification thread running
+    pub is_sd_recording: bool,                // SD card recording enabled
+    pub is_sd_readback: bool,                 // Reading back sensor data from the sd card
+    pub is_serial_classifier_recording: bool, // Are we dumping classification data to the serial bus
+    pub is_networking: bool,                  // Is the network thread running
+    pub is_classifying: bool,                 // Is the classification thread running
+    pub is_gpio_connected: bool,              // Is there an external gpio info board attached
 }
 
+// Run real-time classifications without the networking component
 pub const fn preset_classifying_no_network() -> GlobalConfig {
     GlobalConfig {
         is_sd_recording: false,
@@ -20,9 +22,11 @@ pub const fn preset_classifying_no_network() -> GlobalConfig {
         is_serial_classifier_recording: true,
         is_networking: false,
         is_classifying: true,
+        is_gpio_connected: true,
     }
 }
 
+// Only run the sensors, to test sensor code independently
 pub const fn preset_sensors() -> GlobalConfig {
     GlobalConfig {
         is_sd_recording: false,
@@ -30,9 +34,11 @@ pub const fn preset_sensors() -> GlobalConfig {
         is_serial_classifier_recording: false,
         is_networking: false,
         is_classifying: false,
+        is_gpio_connected: false,
     }
 }
 
+// Run everything in real-time, as per out demo day setup
 pub const fn preset_demo_day() -> GlobalConfig {
     GlobalConfig {
         is_sd_recording: false,
@@ -40,9 +46,23 @@ pub const fn preset_demo_day() -> GlobalConfig {
         is_serial_classifier_recording: false,
         is_networking: true,
         is_classifying: true,
+        is_gpio_connected: true,
     }
 }
 
+// For data collection, with the end goal of having similar functionality to record_app
+pub const fn preset_sd_recording() -> GlobalConfig {
+    GlobalConfig {
+        is_sd_recording: true,
+        is_sd_readback: false,
+        is_serial_classifier_recording: false,
+        is_networking: false,
+        is_classifying: false,
+        is_gpio_connected: true,
+    }
+}
+
+// For testing classification
 pub const fn preset_sd_readout() -> GlobalConfig {
     GlobalConfig {
         is_sd_recording: false,
@@ -50,16 +70,18 @@ pub const fn preset_sd_readout() -> GlobalConfig {
         is_serial_classifier_recording: true,
         is_networking: true,
         is_classifying: true,
+        is_gpio_connected: true,
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct GpioStatus {
-    is_power_on: bool,          // On or in a long-term sleep state
-    error_state: bool,          // Should we be warned visually about an error
-    error_timeout: Option<u64>, // When should this error end?
+    pub is_power_on: bool,          // On or in a long-term sleep state
+    pub error_state: bool,          // Should we be warned visually about an error
+    pub error_timeout: Option<u64>, // When should this error end?
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum NetworkStatus {
     Disabled,
     Pairing,
@@ -68,7 +90,11 @@ pub enum NetworkStatus {
 
 // Insert a generic IMU status enum / struct here?
 // Or maybe move some IMU errors into here so that everything can read them
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SensorStatus {}
 
 // Insert classification status
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ClassifierStatus {}

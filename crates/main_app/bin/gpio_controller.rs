@@ -1,3 +1,4 @@
+use alloc::{borrow::ToOwned, format};
 use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
 use embassy_time::Timer;
 use esp_hal::{
@@ -17,17 +18,153 @@ use embassy_sync::mutex::Mutex;
 // It is a general purpose LED controller with support for 128 LEDs
 use ht16k33_async::HT16K33;
 
+use ssd1306::{
+    I2CDisplayInterface, Ssd1306Async,
+    mode::{TerminalModeAsync, TerminalModeError},
+    prelude::{I2CInterface, *},
+    rotation::DisplayRotation::Rotate0,
+};
+
 use log::error;
+
+use crate::bin::tasks::shared_status::{
+    ClassifierStatus, GlobalConfig, GpioStatus, NetworkStatus, SensorStatus,
+};
+
+// Controls a ssd1306 OLED, powered-on light, network connection light, classification light, and on-switch
+pub struct StandardGPIO {
+    i2c_bus: &'static Mutex<CriticalSectionRawMutex, I2c<'static, Async>>,
+    // If the device is not found, display_device is kept as a None type
+    display_device: Option<
+        Ssd1306Async<
+            I2CInterface<I2cDevice<'static, CriticalSectionRawMutex, I2c<'static, Async>>>,
+            DisplaySize128x64,
+            TerminalModeAsync,
+        >,
+    >,
+    powered_on_light: Output<'static>,
+    network_light: Output<'static>,
+    classify_light: Output<'static>,
+    on_switch: Input<'static>,
+
+    global_config: Mutex<CriticalSectionRawMutex, GlobalConfig>,
+    gpio_status: Mutex<CriticalSectionRawMutex, GpioStatus>,
+    network_status: Mutex<CriticalSectionRawMutex, NetworkStatus>,
+    sensor_status: Mutex<CriticalSectionRawMutex, SensorStatus>,
+    classifier_status: Mutex<CriticalSectionRawMutex, ClassifierStatus>,
+}
+
+impl StandardGPIO {
+    pub async fn new(
+        i2c_bus: &'static Mutex<CriticalSectionRawMutex, I2c<'static, Async>>,
+        powered_on_light: Output<'static>,
+        network_light: Output<'static>,
+        classify_light: Output<'static>,
+        on_switch: Input<'static>,
+
+        global_config: Mutex<CriticalSectionRawMutex, GlobalConfig>,
+        gpio_status: Mutex<CriticalSectionRawMutex, GpioStatus>,
+        network_status: Mutex<CriticalSectionRawMutex, NetworkStatus>,
+        sensor_status: Mutex<CriticalSectionRawMutex, SensorStatus>,
+        classifier_status: Mutex<CriticalSectionRawMutex, ClassifierStatus>,
+    ) -> Self {
+        Self {
+            i2c_bus: i2c_bus,
+            display_device: None,
+            powered_on_light: powered_on_light,
+            network_light: network_light,
+            classify_light: classify_light,
+            on_switch: on_switch,
+
+            global_config: global_config,
+            gpio_status: gpio_status,
+            network_status: network_status,
+            sensor_status: sensor_status,
+            classifier_status: classifier_status,
+        }
+    }
+    pub async fn update_status_lights(&mut self) {
+        let net_status = self.network_status.lock().await;
+        let gpio_status = self.gpio_status.lock().await;
+        let global = self.global_config.lock().await;
+
+        self.network_light.set_level(match *net_status {
+            NetworkStatus::Connected => High,
+            // Will probably slow down the blinking later but want a simple blink when pairing
+            NetworkStatus::Pairing => {
+                if self.network_light.output_level() == High {
+                    Low
+                } else {
+                    High
+                }
+            }
+            NetworkStatus::Disabled => Low,
+        });
+
+        self.powered_on_light
+            .set_level(if gpio_status.is_power_on { High } else { Low });
+
+        self.classify_light
+            .set_level(if global.is_classifying { High } else { Low });
+    }
+
+    pub async fn update_inputs(&mut self) {
+        let mut gpio_status = self.gpio_status.lock().await;
+        gpio_status.is_power_on = self.on_switch.is_low();
+    }
+
+    // Takes up to 0.5 ms to display each character
+    // Luckily the I2C mutex lock is released between characters
+    pub async fn update_display_with_status(&mut self) {
+        if self.display_device.is_none() {
+            self.init_display().await;
+            return;
+        }
+        let disp = self.display_device.as_mut().unwrap();
+
+        let global = *{ self.global_config.lock().await };
+
+        let result: Result<(), TerminalModeError> = async {
+            disp.clear().await?;
+            disp.write_str(&format!(
+                "SD  REC {} READ {}",
+                if global.is_sd_recording == true { 1 } else { 0 },
+                if global.is_sd_readback == true { 1 } else { 0 }
+            ))
+            .await?;
+
+            Ok(())
+        }
+        .await;
+    }
+
+    // Try initializing the OLED but if that doesn't work just leave display_device as None
+    pub async fn init_display(&mut self) {
+        let device = I2cDevice::new(self.i2c_bus);
+        let interface = I2CDisplayInterface::new_custom_address(device, 0x3D);
+        let mut display =
+            Ssd1306Async::new(interface, DisplaySize128x64, Rotate0).into_terminal_mode();
+
+        match display.init().await {
+            Ok(()) => {
+                let _ = display.clear().await;
+                self.display_device = Some(display);
+            }
+            Err(_) => {
+                self.display_device = None;
+            }
+        }
+    }
+}
 
 // Used to store the current GPIO switch state and also keep track of current file number
 // One thread-shared enum is kept in a mutex and is created at the beginning of record.rs
 #[derive(Copy, Clone, PartialEq, Eq)]
-pub enum Status {
+pub enum RecordingStatus {
     RecordingOff(u16),
     RecordingOn(u16),
     Setup,
 }
-
 // 7-segment 0-9 bit mask
 const NUM_FONT: [u8; 10] = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
 
@@ -44,7 +181,8 @@ impl RecordingGPIO {
     ) -> Self {
         let mut display_address = Some(0x72);
         let device = I2cDevice::new(&bus);
-        let mut display = HT16K33::new(device, display_address.unwrap());
+        let mut display: HT16K33<I2cDevice<'_, CriticalSectionRawMutex, I2c<'static, Async>>> =
+            HT16K33::new(device, display_address.unwrap());
         if display.setup().await.is_err() {
             error!("Initialization failure of 7-seg over I2C. Continuing to run without it.");
             display_address = None;
@@ -86,44 +224,5 @@ impl RecordingGPIO {
         let mut display = HT16K33::new(device, self.display_address.unwrap());
 
         let _ = display.write_whole_display(&buffer).await;
-    }
-}
-
-// Runs in the background and waits for gpio interrupts
-// In the future this will be made much more robust
-// Currently only waits for one input, the recording switch, and applies
-// appropriate status updates and recording light changes
-#[embassy_executor::task]
-pub async fn gpio_loop(
-    status: &'static Mutex<CriticalSectionRawMutex, Status>,
-    mut switch: Input<'static>,
-    recording_light: Output<'static>,
-    bus: &'static Mutex<CriticalSectionRawMutex, I2c<'static, Async>>,
-) {
-    let mut gpio_helper = RecordingGPIO::new(bus, recording_light).await;
-    let mut display_num: u16;
-
-    loop {
-        {
-            let mut current = status.lock().await;
-            display_num = match *current {
-                Status::RecordingOff(c) => c,
-                Status::RecordingOn(c) => c,
-                Status::Setup => u16::MAX,
-            };
-            // Change the global status' actual value instead of making a copy
-            if switch.is_high() {
-                *current = Status::RecordingOn(display_num + 1);
-                gpio_helper.set_recording_light(High);
-            }
-            if switch.is_low() {
-                *current = Status::RecordingOff(display_num);
-                gpio_helper.update_display(display_num + 1).await; // Show the next file to be written to
-                gpio_helper.set_recording_light(Low);
-            }
-        }
-        switch.wait_for_any_edge().await;
-        // Don't allow for too rapid switch switching
-        Timer::after_millis(200).await;
     }
 }

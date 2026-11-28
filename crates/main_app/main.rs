@@ -8,7 +8,6 @@ compile_error!("main-app will only compile on an esp32s3");
 
 mod bin;
 
-use bin::gpio_controller::{Status, gpio_loop};
 use bin::sensors::{
     ImuReader, PressureReader, SensorReader,
     config::{AcquisitionMode, I2C_BUS_KHZ, SAMPLE_HZ},
@@ -20,14 +19,12 @@ use bin::ulp_controller;
 // TODO(Nathan, Tim): verify sustained fresh counts and synchronization on hardware;
 // a nominal 225-Hz setting does not guarantee every frame has four fresh IMUs.
 const RECORD_HZ: u64 = SAMPLE_HZ;
-// Tim's 120-byte little-endian payload replaces the old 40-byte placeholder.
-const BYTES_PER_RECORD: usize = frame::FRAME_BYTES;
+const BYTES_PER_FRAME: usize = frame::FRAME_BYTES;
 // Change to Demo to omit only the removable non-prosthetic lower reference.
 // TODO(Nathan, Tim): agree how the final application selects training/demo.
 const ACQUISITION_MODE: AcquisitionMode = AcquisitionMode::Training;
-// Define the circular ring buffer used for sharing data between sensor and sd card threads
-// Define the circular ring buffer used for sharing data between sensor and sd card threads
-const FRAME_BUFFER: usize = 10;
+// How long (in seconds) will the circular ringbuffer store?
+const FRAME_BUFFER_IN_SECONDS: f32 = 1 as f32;
 
 // THREADING
 use embassy_executor::Spawner;
@@ -68,15 +65,12 @@ extern crate alloc;
 // FANCY STRING FORMATTING
 use alloc::format;
 
-use crate::bin::tasks::shared_status::{
-    GlobalConfig, preset_classifying_no_network, preset_demo_day, preset_sd_readout, preset_sensors,
-};
+use crate::bin::tasks::gpio_task;
+use crate::bin::tasks::shared_status;
 
 //  === THREAD-SAFE VARIABLES ===
-static RECORD_STATUS: Mutex<CriticalSectionRawMutex, Status> = Mutex::new(Status::Setup);
-
 // With what functionality do we want to run with
-static GLOBAL_CONFIG: GlobalConfig = preset_sensors();
+static GLOBAL_CONFIG: shared_status::GlobalConfig = shared_status::preset_classifying_no_network();
 
 // Acquisition continues while SD recording is off. A future simulation transport
 // can copy this snapshot without owning/reinitializing the hardware reader.
@@ -89,8 +83,10 @@ pub async fn latest_sensor_frame() -> Option<SensorFrame> {
 }
 
 // Main thread-shared data buffer. RingBuffer loops around instead of overflowing and handles a whole lot for us
-static RING: Mutex<CriticalSectionRawMutex, ConstGenericRingBuffer<SensorFrame, FRAME_BUFFER>> =
-    Mutex::new(ConstGenericRingBuffer::<SensorFrame, FRAME_BUFFER>::new());
+const RING_SIZE: usize =
+    (FRAME_BUFFER_IN_SECONDS * RECORD_HZ as f32 * BYTES_PER_FRAME as f32 + 0.9999 as f32) as usize;
+static RING: Mutex<CriticalSectionRawMutex, ConstGenericRingBuffer<SensorFrame, RING_SIZE>> =
+    Mutex::new(ConstGenericRingBuffer::new());
 
 // NOTE: Be careful about passing this BETWEEN cores because can end up in spinloop, just take care
 // For other things may want to use critical_section mutex that is caveated
@@ -131,7 +127,12 @@ async fn main(spawner: Spawner) -> ! {
     esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
 
     // Enable the use of extenal 8 mb psram
-    esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram);
+    let psram_config = esp_hal::psram::PsramConfig {
+        ram_frequency: esp_hal::psram::SpiRamFreq::Freq80m,
+        ..Default::default()
+    };
+
+    esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram, psram_config);
 
     // Currently a stub. Low power coprocessor
     let mut ulp_core = UlpCore::new(peripherals.ULP_RISCV_CORE);
@@ -177,12 +178,15 @@ async fn main(spawner: Spawner) -> ! {
             // For the future: Executors can have special interrupt-driven priorities to ensure they run on time
             static EXECUTOR: StaticCell<Executor> = StaticCell::new();
             let executor = EXECUTOR.init(Executor::new());
-            executor.run(|spawner| {
-                if GLOBAL_CONFIG == preset_classifying_no_network() {
+            executor.run(|spawner: Spawner| {
+                if GLOBAL_CONFIG.is_classifying {
                     // Create the classifying task thread
                 }
-                if GLOBAL_CONFIG == preset_demo_day() {
+                if GLOBAL_CONFIG.is_networking {
                     // Create the network task thread
+                }
+                if GLOBAL_CONFIG.is_sd_recording {
+                    // Create the sd card recorder on Core 1 because it is blocking
                 }
                 info!("Core 1 fully initialized");
             });
@@ -225,10 +229,14 @@ async fn main(spawner: Spawner) -> ! {
     //let rec_switch = Input::new(recording_switch, InputConfig::default().with_pull(Pull::Up));
     //let rec_light = Output::new(recording_light, Level::Low, OutputConfig::default());
 
-    if GLOBAL_CONFIG != preset_sd_readout() {
+    if GLOBAL_CONFIG.is_sd_readback == false {
         // Start up sensor thread task
-
+    } else {
+        // Start up sd card reader
+    }
+    if GLOBAL_CONFIG.is_gpio_connected {
         // Start up gpio thread task
+        //spawner.spawn(gpio_task::gpio_loop(status, switch, recording_light, bus));
     }
 
     info!("Core 0 fully initialized");
