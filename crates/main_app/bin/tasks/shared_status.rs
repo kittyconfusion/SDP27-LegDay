@@ -13,6 +13,8 @@ pub struct GlobalConfig {
     pub is_classifying: bool,                 // Is the classification thread running
     pub is_gpio_connected: bool,              // Is there an external gpio info board attached
 }
+// sd_recording and sd_readback cannot both be on.
+// sd_recording cannot be concurrent with is_classifying, and is_networking
 
 // Run real-time classifications without the networking component
 pub const fn preset_classifying_no_network() -> GlobalConfig {
@@ -92,9 +94,13 @@ pub enum NetworkStatus {
 // Or maybe move some IMU errors into here so that everything can read them
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum SensorStatus {}
+pub enum SensorStatus {
+    Placeholder,
+}
 
 // Insert classification status
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum ClassifierStatus {}
+pub enum ClassifierStatus {
+    Placeholder,
+}

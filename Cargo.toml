@@ -6,10 +6,13 @@ members = [
     "crates/main_app",
     "crates/ulp_app",
     "crates/legday-core",
-    "crates/record_app"]
+    "crates/record_app",
+]
 default-members = ["crates/main_app"]
 
 [profile.dev]
+opt-level = 0
+[profile.dev.package."*"]
 opt-level = "s"
 
 [profile.release]

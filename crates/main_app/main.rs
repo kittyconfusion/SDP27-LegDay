@@ -15,6 +15,16 @@ use bin::sensors::{
 };
 use bin::ulp_controller;
 
+use bin::tasks::gpio_task;
+use bin::tasks::shared_status;
+use bin::tasks::shared_status::{
+    ClassifierStatus, GlobalConfig, GpioStatus, NetworkStatus, SensorStatus,
+};
+
+// With what functionality do we want to run with
+// Change the preset to configure which and how tasks should run
+static GLOBAL_CONFIG: GlobalConfig = shared_status::preset_classifying_no_network();
+
 // One shared rate sets both polling and the hardware divider in config.rs.
 // TODO(Nathan, Tim): verify sustained fresh counts and synchronization on hardware;
 // a nominal 225-Hz setting does not guarantee every frame has four fresh IMUs.
@@ -22,14 +32,16 @@ const RECORD_HZ: u64 = SAMPLE_HZ;
 const BYTES_PER_FRAME: usize = frame::FRAME_BYTES;
 // Change to Demo to omit only the removable non-prosthetic lower reference.
 // TODO(Nathan, Tim): agree how the final application selects training/demo.
+// NATHAN: I am still confused about what this does. Can it be merged with the preset system now in place?
+//         I added a present_demo_day option for GLOBAL_CONFIG which could be checked against?
 const ACQUISITION_MODE: AcquisitionMode = AcquisitionMode::Training;
 // How long (in seconds) will the circular ringbuffer store?
-const FRAME_BUFFER_IN_SECONDS: f32 = 1 as f32;
+const FRAME_BUFFER_IN_SECONDS: f32 = 1.00 as f32;
 
 // THREADING
 use embassy_executor::Spawner;
 use embassy_time::{Duration, Instant, Ticker, Timer};
-use esp_rtos::embassy::Executor;
+use esp_rtos::embassy::{Executor, InterruptExecutor};
 
 // HARDWARE INTERFACES
 use esp_hal::{
@@ -39,6 +51,7 @@ use esp_hal::{
     gpio::{Input, InputConfig, Level, Output, OutputConfig, Pull},
     i2c,
     i2c::master::I2c,
+    interrupt::Priority,
     lp_core::UlpCore,
     spi,
     spi::master::Spi,
@@ -65,12 +78,18 @@ extern crate alloc;
 // FANCY STRING FORMATTING
 use alloc::format;
 
-use crate::bin::tasks::gpio_task;
-use crate::bin::tasks::shared_status;
-
 //  === THREAD-SAFE VARIABLES ===
-// With what functionality do we want to run with
-static GLOBAL_CONFIG: shared_status::GlobalConfig = shared_status::preset_classifying_no_network();
+static GPIO_STATUS: Mutex<CriticalSectionRawMutex, GpioStatus> = Mutex::new(GpioStatus {
+    is_power_on: false,
+    error_state: false,
+    error_timeout: None,
+});
+static NETWORK_STATUS: Mutex<CriticalSectionRawMutex, NetworkStatus> =
+    Mutex::new(NetworkStatus::Disabled);
+static CLASSIFIER_STATUS: Mutex<CriticalSectionRawMutex, ClassifierStatus> =
+    Mutex::new(ClassifierStatus::Placeholder);
+static SENSOR_STATUS: Mutex<CriticalSectionRawMutex, SensorStatus> =
+    Mutex::new(SensorStatus::Placeholder);
 
 // Acquisition continues while SD recording is off. A future simulation transport
 // can copy this snapshot without owning/reinitializing the hardware reader.
@@ -153,11 +172,23 @@ async fn main(spawner: Spawner) -> ! {
     let sda1 = peripherals.GPIO13;
     let scl1 = peripherals.GPIO14;
 
+    let pressure = PressureReader::new(
+        peripherals.ADC1,
+        peripherals.GPIO1,
+        peripherals.GPIO2,
+        peripherals.GPIO3,
+        peripherals.GPIO4,
+    );
+
     // GPIO
-    let power_light = peripherals.GPIO18;
-    let network_connect_light = peripherals.GPIO17;
-    let classifier_light = peripherals.GPIO6;
-    let on_switch = peripherals.GPIO7;
+    let power_light = Output::new(peripherals.GPIO18, Level::High, OutputConfig::default());
+    let network_connect_light =
+        Output::new(peripherals.GPIO17, Level::High, OutputConfig::default());
+    let classifier_light = Output::new(peripherals.GPIO6, Level::High, OutputConfig::default());
+    let on_switch = Input::new(
+        peripherals.GPIO7,
+        InputConfig::default().with_pull(Pull::Up),
+    );
 
     // ======= THREAD SETUP =======
     // Core 0 needs to setup both I2C busses
@@ -215,28 +246,40 @@ async fn main(spawner: Spawner) -> ! {
 
     // These are currently only used by 1 thread but it should be trivial to share usage
     let shared_i2c0 = I2C0_BUS.init(Mutex::new(i2c0));
-    let shared_i2c1: &mut Mutex<CriticalSectionRawMutex, I2c<'static, Async>> =
-        I2C1_BUS.init(Mutex::new(i2c1));
-
-    let pressure = PressureReader::new(
-        peripherals.ADC1,
-        peripherals.GPIO1,
-        peripherals.GPIO2,
-        peripherals.GPIO3,
-        peripherals.GPIO4,
-    );
+    let shared_i2c1 = I2C1_BUS.init(Mutex::new(i2c1));
 
     //let rec_switch = Input::new(recording_switch, InputConfig::default().with_pull(Pull::Up));
     //let rec_light = Output::new(recording_light, Level::Low, OutputConfig::default());
 
     if GLOBAL_CONFIG.is_sd_readback == false {
+        // We want the sensor readout to run with high (preemptive) priority
+        // All other tasks spawned on Core 0 should be flexible in their timing
+        static HIGH_PRIORITY_EXECUTOR: StaticCell<InterruptExecutor<2>> = StaticCell::new();
+        let high_priority_spawner = HIGH_PRIORITY_EXECUTOR
+            .init(InterruptExecutor::new(peripherals.FROM_CPU_INTR2))
+            .start(Priority::Priority3);
+
         // Start up sensor thread task
     } else {
         // Start up sd card reader
     }
     if GLOBAL_CONFIG.is_gpio_connected {
         // Start up gpio thread task
-        //spawner.spawn(gpio_task::gpio_loop(status, switch, recording_light, bus));
+        spawner.spawn(
+            gpio_task::gpio_loop(
+                GLOBAL_CONFIG,
+                &GPIO_STATUS,
+                &NETWORK_STATUS,
+                &SENSOR_STATUS,
+                &CLASSIFIER_STATUS,
+                power_light,
+                network_connect_light,
+                classifier_light,
+                on_switch,
+                shared_i2c0,
+            )
+            .expect("Unable to create the spawn task gpio_loop :((("),
+        );
     }
 
     info!("Core 0 fully initialized");

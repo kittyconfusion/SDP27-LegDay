@@ -18,13 +18,16 @@ use crate::bin::gpio_controller;
 // Update any display with status and error information
 #[embassy_executor::task]
 pub async fn gpio_loop(
-    global_config: Mutex<CriticalSectionRawMutex, GlobalConfig>,
-    gpio_status: Mutex<CriticalSectionRawMutex, GpioStatus>,
-    network_status: Mutex<CriticalSectionRawMutex, NetworkStatus>,
-    sensor_status: Mutex<CriticalSectionRawMutex, SensorStatus>,
-    classifier_status: Mutex<CriticalSectionRawMutex, ClassifierStatus>,
+    global_config: GlobalConfig,
+    gpio_status: &'static Mutex<CriticalSectionRawMutex, GpioStatus>,
+    network_status: &'static Mutex<CriticalSectionRawMutex, NetworkStatus>,
+    sensor_status: &'static Mutex<CriticalSectionRawMutex, SensorStatus>,
+    classifier_status: &'static Mutex<CriticalSectionRawMutex, ClassifierStatus>,
 
-    recording_light: Output<'static>,
+    power_light: Output<'static>,
+    network_light: Output<'static>,
+    classifier_light: Output<'static>,
+    on_switch: Input<'static>,
     bus: &'static Mutex<CriticalSectionRawMutex, I2c<'static, Async>>,
 ) {
     loop {
