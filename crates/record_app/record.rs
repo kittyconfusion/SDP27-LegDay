@@ -32,8 +32,8 @@ const BYTES_PER_RECORD: usize = frame::FRAME_BYTES;
 const ACQUISITION_MODE: AcquisitionMode = AcquisitionMode::Training;
 
 // Define the circular ring buffer used for sharing data between sensor and sd card threads
-const BUFFER_SIZE: usize = 8192;
-const NUM_BUFFERS: usize = 10;
+const BUFFER_SIZE: usize = 12288;
+const NUM_BUFFERS: usize = 8;
 
 // THREADING
 use embassy_executor::Spawner;
@@ -182,7 +182,7 @@ async fn main(spawner: Spawner) -> ! {
             let spi = Spi::new(
                 peripherals.SPI2, // SPI 0 and 1 are for Flash and PSRAM
                 spi::master::Config::default()
-                    .with_frequency(Rate::from_khz(400))
+                    .with_frequency(Rate::from_khz(1000))
                     .with_mode(spi::Mode::_0),
             )
             .unwrap()
@@ -271,7 +271,7 @@ async fn main(spawner: Spawner) -> ! {
 // SD Card Thread Main Loop
 #[embassy_executor::task]
 async fn sensor_writer(spi: Spi<'static, Async>, cs: Output<'static>, delay: Delay) {
-    let mut ticker = Ticker::every(Duration::from_hz(1)); // Run every second
+    let mut ticker = Ticker::every(Duration::from_hz(4)); // Run every second
     let mut sd = SdController::new(spi, cs, delay);
 
     // We do not want to overwrite an existing file. Therefore keep trying to figure out
