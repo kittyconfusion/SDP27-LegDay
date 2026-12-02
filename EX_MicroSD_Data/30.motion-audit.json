@@ -1,0 +1,182 @@
+{
+  "input": "EX_MicroSD_Data/30.LEG",
+  "first_timestamp_us": 1406710,
+  "sequence_gaps": [
+    {
+      "after_sequence": 2039,
+      "before_sequence": 2652,
+      "missing_frames": 612,
+      "start_s": 9.049231,
+      "end_s": 11.773439,
+      "duration_ms": 2724.207999999999
+    },
+    {
+      "after_sequence": 3773,
+      "before_sequence": 4182,
+      "missing_frames": 408,
+      "start_s": 16.755128,
+      "end_s": 18.572723,
+      "duration_ms": 1817.5950000000007
+    },
+    {
+      "after_sequence": 4691,
+      "before_sequence": 4998,
+      "missing_frames": 306,
+      "start_s": 20.834719,
+      "end_s": 22.199093,
+      "duration_ms": 1364.3740000000016
+    },
+    {
+      "after_sequence": 10607,
+      "before_sequence": 10914,
+      "missing_frames": 306,
+      "start_s": 47.125423,
+      "end_s": 48.489732,
+      "duration_ms": 1364.3089999999986
+    },
+    {
+      "after_sequence": 12239,
+      "before_sequence": 12342,
+      "missing_frames": 102,
+      "start_s": 54.378031,
+      "end_s": 54.835763,
+      "duration_ms": 457.732
+    }
+  ],
+  "windows": [
+    {
+      "start_s": 0,
+      "end_s": 0.5,
+      "frames": 116,
+      "frames_with_any_unavailable_imu": 4,
+      "missing_per_imu": [
+        2,
+        3,
+        3,
+        2
+      ]
+    },
+    {
+      "start_s": 0.5,
+      "end_s": 2,
+      "frames": 337,
+      "frames_with_any_unavailable_imu": 3,
+      "missing_per_imu": [
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "start_s": 2,
+      "end_s": 10,
+      "frames": 1587,
+      "frames_with_any_unavailable_imu": 15,
+      "missing_per_imu": [
+        8,
+        7,
+        9,
+        8
+      ]
+    },
+    {
+      "start_s": 10,
+      "end_s": null,
+      "frames": 9384,
+      "frames_with_any_unavailable_imu": 92,
+      "missing_per_imu": [
+        38,
+        46,
+        39,
+        38
+      ]
+    }
+  ],
+  "imus": [
+    {
+      "slot": 0,
+      "fresh_frames": 11375,
+      "available_quaternions": 11375,
+      "median_accel_norm_g": 1.0032052587327975,
+      "gyro_norm_dps": {
+        "min": 0.32408981136386134,
+        "p05": 3.386480188429723,
+        "median": 17.49827368896691,
+        "p95": 143.67871586916834,
+        "max": 973.5243632425893
+      },
+      "quiet_candidate_frames": 1174,
+      "quiet_gravity_disagreement_deg": {
+        "min": 0.013420569761575235,
+        "p05": 0.3065933322206651,
+        "median": 1.4206570808665573,
+        "p95": 4.26135335275588,
+        "max": 8.600792339447331
+      }
+    },
+    {
+      "slot": 1,
+      "fresh_frames": 11367,
+      "available_quaternions": 11367,
+      "median_accel_norm_g": 1.010444501424287,
+      "gyro_norm_dps": {
+        "min": 0.24955343816684303,
+        "p05": 1.92379014765925,
+        "median": 15.148742063634062,
+        "p95": 167.95657848647414,
+        "max": 1093.9603290586615
+      },
+      "quiet_candidate_frames": 2324,
+      "quiet_gravity_disagreement_deg": {
+        "min": 0.005770268146250193,
+        "p05": 0.19010414039476992,
+        "median": 0.9862972742129315,
+        "p95": 2.7183804832464187,
+        "max": 7.095282022070666
+      }
+    },
+    {
+      "slot": 2,
+      "fresh_frames": 11371,
+      "available_quaternions": 11371,
+      "median_accel_norm_g": 1.0098829072154019,
+      "gyro_norm_dps": {
+        "min": 0.06817280419206677,
+        "p05": 1.5571330760327864,
+        "median": 9.356999793114074,
+        "p95": 90.87149028947609,
+        "max": 352.6733623631412
+      },
+      "quiet_candidate_frames": 3379,
+      "quiet_gravity_disagreement_deg": {
+        "min": 0.0066512460446236515,
+        "p05": 0.17525135179105486,
+        "median": 0.9658008747463128,
+        "p95": 2.8928863498464303,
+        "max": 11.774411573995543
+      }
+    },
+    {
+      "slot": 3,
+      "fresh_frames": 11374,
+      "available_quaternions": 11374,
+      "median_accel_norm_g": 0.9903710626464712,
+      "gyro_norm_dps": {
+        "min": 0.11407492032847384,
+        "p05": 1.4753545791705256,
+        "median": 9.339947716737004,
+        "p95": 97.94133904923747,
+        "max": 449.1343692734957
+      },
+      "quiet_candidate_frames": 3498,
+      "quiet_gravity_disagreement_deg": {
+        "min": 0.0034379027571613987,
+        "p05": 0.16109430539599143,
+        "median": 0.9155117534670557,
+        "p95": 2.895559608728624,
+        "max": 13.730207116967149
+      }
+    }
+  ]
+}
