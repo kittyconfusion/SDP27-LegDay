@@ -15,6 +15,7 @@ pub async fn sd_readback_loop(
     buffer: &'static Mutex<CriticalSectionRawMutex, ConstGenericRingBuffer<SensorFrame, RING_SIZE>>,
 ) {
     loop {
+        /*
         // Wait until we have a file to read
         let file_name = loop {
             {
@@ -28,12 +29,13 @@ pub async fn sd_readback_loop(
                     *sd_guard = SdStatus::Readback {
                         file_name,
                         phase: ReadbackPhase::Reading,
-                        time_left: time_to_read(),
+                        time_left: 1,
                     };
                     break file_name;
                 }
             }
             Timer::after_millis(100).await;
         };
+        */
     }
 }

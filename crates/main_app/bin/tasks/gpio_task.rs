@@ -30,10 +30,12 @@ pub async fn gpio_loop(
     on_switch: Input<'static>,
     bus: &'static Mutex<CriticalSectionRawMutex, I2c<'static, Async>>,
 ) {
+    /*
     *sd_status.lock().await = SdStatus::Readback {
         file_name: String::new(),
         phase: ReadbackPhase::Idle,
     };
+    */
     loop {
         Timer::after_millis(100).await;
     }
