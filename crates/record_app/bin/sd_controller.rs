@@ -126,7 +126,7 @@ impl SdController {
         };
         // Nothing to close if failed
         if volume.is_none() {
-            return Ok(());
+            return Err(());
         }
 
         let volume = volume.unwrap();
@@ -142,7 +142,7 @@ impl SdController {
         // Close the partition if failed
         if dir.is_none() {
             let __ = self.volume_manager.close_volume(volume.to_raw_volume());
-            return Ok(());
+            return Err(());
         }
 
         let dir = dir.unwrap();
@@ -159,7 +159,7 @@ impl SdController {
         if file.is_none() {
             let _ = self.volume_manager.close_dir(dir.to_raw_directory());
             let _ = self.volume_manager.close_volume(volume.to_raw_volume());
-            return Ok(());
+            return Err(());
         }
 
         // Create the file if need be, open it, and append new data
@@ -169,7 +169,9 @@ impl SdController {
                 "Failed to write data but how did we even get this far? {:#?}",
                 e
             );
+            return Err(());
         }
+
         // Close everything in reverse order of creation
         let _ = self.volume_manager.close_file(file.to_raw_file());
         let _ = self.volume_manager.close_dir(dir.to_raw_directory());

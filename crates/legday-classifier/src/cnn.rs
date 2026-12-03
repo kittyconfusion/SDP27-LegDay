@@ -1009,7 +1009,8 @@ fn conv_relu(
 ///
 /// `dim` is twice the model width, so with any even width every row starts
 /// on a 16-byte boundary. Other sizes still work: `dot` falls back to plain
-/// Rust for unaligned rows.
+/// Rust for unaligned rows
+
 #[allow(clippy::too_many_arguments)]
 fn self_attention(
     input: &[f32],
@@ -1031,11 +1032,11 @@ fn self_attention(
     let (mixed, rest) = rest.split_at_mut(dim);
     let scores = &mut rest[..padded];
 
-    // The padding must be zero: it is multiplied into every mixed feature.
+    // The padding must be zero: it is multiplied into every mixed feature
     v_t.fill(0.0);
     scores.fill(0.0);
 
-    // 1. Project every time step: Q[t] = W_q x[t] + b_q, and the same for K, V.
+    // 1. Project every time step: Q[t] = W_q x[t] + b_q, and the same for K, V
     for step in 0..length {
         for (feature, value) in step_input.iter_mut().enumerate() {
             *value = input[feature * length + step];

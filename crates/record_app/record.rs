@@ -161,7 +161,7 @@ async fn main(spawner: Spawner) -> ! {
     let sda1 = peripherals.GPIO13;
     let scl1 = peripherals.GPIO14;
 
-    let recording_light = peripherals.GPIO6;
+    let recording_light = peripherals.GPIO48;
     let recording_switch = peripherals.GPIO7;
 
     // ======================= THREAD SETUP ====================================
@@ -205,7 +205,7 @@ async fn main(spawner: Spawner) -> ! {
                     )
                     .unwrap(),
                 );
-                info!("Core 1 fully initialized");
+                info!("Core 1 fully initialized. SD card thread initialized.");
             });
         },
     );
@@ -242,9 +242,11 @@ async fn main(spawner: Spawner) -> ! {
         peripherals.GPIO4,
     );
     spawner.spawn(sensor_recorder(shared_i2c0, shared_i2c1, pressure).unwrap());
+    info!("Sensor recorder initialized on Core 0");
 
     // Wait for RECORD_STATUS to be initialized by the SD card thread
     // Starts in Record::Setup and eventually moved to OFF/ON with next file number
+    info!("Waiting for SD card thread to find an SD card");
     loop {
         let current_status = { *RECORD_STATUS.lock().await };
         if current_status != Status::Setup {
@@ -252,12 +254,14 @@ async fn main(spawner: Spawner) -> ! {
         }
         Timer::after_millis(10).await;
     }
+    info!("Found one!");
 
     let rec_switch = Input::new(recording_switch, InputConfig::default().with_pull(Pull::Up));
     let rec_light = Output::new(recording_light, Level::Low, OutputConfig::default());
 
     // Know that file naming has been initialized. Start the gpio task now that display can be initialized
     spawner.spawn(gpio_loop(&RECORD_STATUS, rec_switch, rec_light, shared_i2c0).unwrap());
+    info!("Started the periodic gpio update task on Core 0");
 
     info!("Core 0 fully initialized");
 
@@ -271,7 +275,7 @@ async fn main(spawner: Spawner) -> ! {
 // SD Card Thread Main Loop
 #[embassy_executor::task]
 async fn sensor_writer(spi: Spi<'static, Async>, cs: Output<'static>, delay: Delay) {
-    let mut ticker = Ticker::every(Duration::from_hz(4)); // Run every second
+    let mut ticker = Ticker::every(Duration::from_hz(8)); // Run times every second
     let mut sd = SdController::new(spi, cs, delay);
 
     // We do not want to overwrite an existing file. Therefore keep trying to figure out
@@ -284,6 +288,7 @@ async fn sensor_writer(spi: Spi<'static, Async>, cs: Output<'static>, delay: Del
         error!("Unable to open SD card. Trying again.");
         ticker.next().await; // could not open sd card so wait another second and try again
     };
+    info!("The last SD file number found as {current_file_num}");
 
     // Get out of global recording setup mode and "upload" current_file_num
     {
@@ -301,8 +306,10 @@ async fn sensor_writer(spi: Spi<'static, Async>, cs: Output<'static>, delay: Del
             // already started another recording before the SD task drains it.
             // TODO(Nathan): SdController::write currently hides some write errors;
             // decide retry/recovery there before claiming lossless SD recording.
-            sd.write(&read_data, &format!("{file_num}.leg"))
-                .expect("File is do broke :-(");
+            let result = sd.write(&read_data, &format!("{file_num}.leg"));
+            if let Err(_) = result {
+                *RECORD_STATUS.lock().await = Status::RecordingOff(8888);
+            }
         }
 
         ticker.next().await;

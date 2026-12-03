@@ -102,15 +102,18 @@ pub async fn gpio_loop(
 ) {
     let mut gpio_helper = RecordingGPIO::new(bus, recording_light).await;
     let mut display_num: u16;
+    let mut last_switch_status = switch.level();
 
     loop {
         {
             let mut current = status.lock().await;
+
             display_num = match *current {
                 Status::RecordingOff(c) => c,
                 Status::RecordingOn(c) => c,
                 Status::Setup => u16::MAX,
             };
+
             // Change the global status' actual value instead of making a copy
             if switch.is_high() {
                 *current = Status::RecordingOn(display_num + 1);
@@ -122,7 +125,25 @@ pub async fn gpio_loop(
                 gpio_helper.set_recording_light(Low);
             }
         }
-        switch.wait_for_any_edge().await;
+        while switch.level() == last_switch_status {
+            {
+                let mut current = status.lock().await;
+
+                display_num = match *current {
+                    Status::RecordingOff(c) => c,
+                    Status::RecordingOn(c) => c,
+                    Status::Setup => u16::MAX,
+                };
+                if display_num == 8888 {
+                    *current = Status::RecordingOff(8888);
+                    gpio_helper.set_recording_light(Low);
+                    gpio_helper.update_display(8888).await;
+                    return;
+                }
+            }
+            Timer::after_millis(20).await;
+        }
+        last_switch_status = switch.level();
         // Don't allow for too rapid switch switching
         Timer::after_millis(200).await;
     }
