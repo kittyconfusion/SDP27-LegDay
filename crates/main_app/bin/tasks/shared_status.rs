@@ -1,5 +1,5 @@
+use alloc::string::String;
 use embassy_time::Instant;
-use heapless::String;
 
 // Do we want a global ErrorType enum for errors that we want to display / report to the end user?
 // Could have a short buffer of ErrorTypes that can be read out by both GPIO and Networking threads
@@ -14,7 +14,7 @@ pub struct GlobalConfig {
     pub is_gpio_connected: bool,              // Is there an external gpio info board attached
 }
 // sd_recording and sd_readback cannot both be on.
-// sd_recording cannot be concurrent with is_classifying, and is_networking
+// sd_recording cannot be concurrent with is_classifying nor is_networking
 
 // Run real-time classifications without the networking component
 pub const fn preset_classifying_no_network() -> GlobalConfig {
@@ -75,6 +75,30 @@ pub const fn preset_sd_readout() -> GlobalConfig {
         is_gpio_connected: true,
     }
 }
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum ReadbackPhase {
+    Idle,
+    StartInitiated,
+    Reading,
+    Finished,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SdStatus {
+    Disabled,
+    Recording {
+        file_num: u32,
+        is_active: bool,
+    },
+    Readback {
+        file_name: String,
+        phase: ReadbackPhase,
+        time_left: u16,
+    },
+}
+
+impl SdStatus {}
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct GpioStatus {

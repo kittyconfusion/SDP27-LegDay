@@ -18,7 +18,7 @@ use bin::ulp_controller;
 use bin::tasks::gpio_task;
 use bin::tasks::shared_status;
 use bin::tasks::shared_status::{
-    ClassifierStatus, GlobalConfig, GpioStatus, NetworkStatus, SensorStatus,
+    ClassifierStatus, GlobalConfig, GpioStatus, NetworkStatus, SdStatus, SensorStatus,
 };
 
 // With what functionality do we want to run with
@@ -90,6 +90,7 @@ static CLASSIFIER_STATUS: Mutex<CriticalSectionRawMutex, ClassifierStatus> =
     Mutex::new(ClassifierStatus::Placeholder);
 static SENSOR_STATUS: Mutex<CriticalSectionRawMutex, SensorStatus> =
     Mutex::new(SensorStatus::Placeholder);
+static SD_STATUS: Mutex<CriticalSectionRawMutex, SdStatus> = Mutex::new(SdStatus::Disabled);
 
 // Acquisition continues while SD recording is off. A future simulation transport
 // can copy this snapshot without owning/reinitializing the hardware reader.
@@ -101,9 +102,8 @@ pub async fn latest_sensor_frame() -> Option<SensorFrame> {
     *LATEST_SENSOR_FRAME.lock().await
 }
 
-// Main thread-shared data buffer. RingBuffer loops around instead of overflowing and handles a whole lot for us
-const RING_SIZE: usize =
-    (FRAME_BUFFER_IN_SECONDS * RECORD_HZ as f32 * BYTES_PER_FRAME as f32 + 0.9999 as f32) as usize;
+// Main thread-shared data buffer. RingBuffer loops around instead of overflowing and handles a whole lot for us, round up
+const RING_SIZE: usize = (FRAME_BUFFER_IN_SECONDS * RECORD_HZ as f32 + 0.9999 as f32) as usize;
 static RING: Mutex<CriticalSectionRawMutex, ConstGenericRingBuffer<SensorFrame, RING_SIZE>> =
     Mutex::new(ConstGenericRingBuffer::new());
 
