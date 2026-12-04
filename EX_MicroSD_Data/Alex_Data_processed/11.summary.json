@@ -1,0 +1,206 @@
+{
+  "input": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data/11.LEG",
+  "input_sha256": "a21ce303e8e3f6a1477a6902bfeb56d97782986d9e19807ae829b68a3a5f5b96",
+  "csv": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/11.csv",
+  "summary": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/11.summary.json",
+  "block_bytes": 12288,
+  "blocks": 12,
+  "frame_bytes": 120,
+  "frames": 1136,
+  "first_timestamp_us": 120675334,
+  "last_timestamp_us": 125719095,
+  "duration_s": 5.043761,
+  "frame_rate_hz": 225.0304881615128,
+  "first_sequence": 26971,
+  "last_sequence": 28106,
+  "missing_frame_sequence_numbers": 0,
+  "duplicate_sequences": 0,
+  "backward_sequence_jumps": 0,
+  "sequence_wraps": 0,
+  "nonincreasing_timestamps": 0,
+  "frame_intervals_us": {
+    "min": 4070,
+    "mean": 4443.842290748898,
+    "median": 4444.0,
+    "p95": 4532,
+    "max": 4851,
+    "above_5000_us": 0
+  },
+  "all_four_imus_fresh_frames": 0,
+  "fresh_frames_per_imu": [
+    1124,
+    0,
+    1133,
+    0
+  ],
+  "valid_pressure_frames_per_channel": [
+    1136,
+    1136,
+    1136,
+    1136
+  ],
+  "available_quaternion_frames_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "nonzero_available_quaternion_frames_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "quaternion_norm_failures_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "imu_axis_rail_hits_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "pressure_adc_4095_counts": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "orientation_sources": {
+    "unavailable": 1136
+  },
+  "imu_masks": {
+    "0x01": 3,
+    "0x04": 12,
+    "0x05": 1121
+  },
+  "pressure_masks": {
+    "0x0F": 1136
+  },
+  "status_flags": {
+    "0x1A00": 1136
+  },
+  "range_settings": [
+    {
+      "flags_hex": "0x1A00",
+      "ranges_recorded": true,
+      "accel_range_g": 8,
+      "gyro_range_dps": 1000
+    }
+  ],
+  "channel_raw_ranges": {
+    "imu0_ax": {
+      "count": 1124,
+      "min": 201,
+      "max": 313,
+      "zero_count": 0
+    },
+    "imu0_ay": {
+      "count": 1124,
+      "min": -4134,
+      "max": -4065,
+      "zero_count": 0
+    },
+    "imu0_az": {
+      "count": 1124,
+      "min": 557,
+      "max": 680,
+      "zero_count": 0
+    },
+    "imu0_gx": {
+      "count": 1124,
+      "min": -81,
+      "max": 214,
+      "zero_count": 21
+    },
+    "imu0_gy": {
+      "count": 1124,
+      "min": -43,
+      "max": 104,
+      "zero_count": 0
+    },
+    "imu0_gz": {
+      "count": 1124,
+      "min": -18,
+      "max": 30,
+      "zero_count": 60
+    },
+    "pressure0_adc": {
+      "count": 1136,
+      "min": 1911,
+      "max": 1971,
+      "zero_count": 0
+    },
+    "pressure1_adc": {
+      "count": 1136,
+      "min": 1913,
+      "max": 1975,
+      "zero_count": 0
+    },
+    "imu2_ax": {
+      "count": 1133,
+      "min": -306,
+      "max": -227,
+      "zero_count": 0
+    },
+    "imu2_ay": {
+      "count": 1133,
+      "min": 4006,
+      "max": 4058,
+      "zero_count": 0
+    },
+    "imu2_az": {
+      "count": 1133,
+      "min": -304,
+      "max": -222,
+      "zero_count": 0
+    },
+    "imu2_gx": {
+      "count": 1133,
+      "min": -32,
+      "max": 69,
+      "zero_count": 1
+    },
+    "imu2_gy": {
+      "count": 1133,
+      "min": -38,
+      "max": 71,
+      "zero_count": 0
+    },
+    "imu2_gz": {
+      "count": 1133,
+      "min": -20,
+      "max": 17,
+      "zero_count": 180
+    },
+    "pressure2_adc": {
+      "count": 1136,
+      "min": 1928,
+      "max": 1950,
+      "zero_count": 0
+    },
+    "pressure3_adc": {
+      "count": 1136,
+      "min": 1911,
+      "max": 1967,
+      "zero_count": 0
+    }
+  },
+  "warnings": [
+    "No available quaternions: check flashed firmware and sensor-fusion feature.",
+    "1136 frames do not contain four fresh IMU slots.",
+    "IMU slot 1 is never marked fresh in this recording.",
+    "IMU slot 3 is never marked fresh in this recording."
+  ],
+  "notes": [
+    "CSV payload fields preserve original integers, including unavailable-slot zeros.",
+    "Channel ranges exclude readings whose corresponding validity/source flags are unavailable.",
+    "Frame-start intervals are not I2C acquisition duration or physical sample synchronization.",
+    "Contiguous frame sequence numbers do not prove that polling captured every hardware sample.",
+    "Pressure validity means ADC channels were read, not that sensors were connected or calibrated.",
+    "Zero quaternion xyz can represent identity only when its availability flags are set."
+  ]
+}

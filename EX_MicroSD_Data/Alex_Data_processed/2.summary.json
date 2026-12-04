@@ -1,0 +1,170 @@
+{
+  "input": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data/2.LEG",
+  "input_sha256": "25651689d38467a071e0f7a673397ee6d6e3f321767b1e6772c44097b782cb3b",
+  "csv": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/2.csv",
+  "summary": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/2.summary.json",
+  "block_bytes": 8192,
+  "blocks": 60,
+  "frame_bytes": 120,
+  "frames": 4058,
+  "first_timestamp_us": 47347468,
+  "last_timestamp_us": 65376682,
+  "duration_s": 18.029214,
+  "frame_rate_hz": 225.02367546361145,
+  "first_sequence": 10481,
+  "last_sequence": 14538,
+  "missing_frame_sequence_numbers": 0,
+  "duplicate_sequences": 0,
+  "backward_sequence_jumps": 0,
+  "sequence_wraps": 0,
+  "nonincreasing_timestamps": 0,
+  "frame_intervals_us": {
+    "min": 4335,
+    "mean": 4443.976830170076,
+    "median": 4444.0,
+    "p95": 4469,
+    "max": 4577,
+    "above_5000_us": 0
+  },
+  "all_four_imus_fresh_frames": 0,
+  "fresh_frames_per_imu": [
+    4031,
+    0,
+    0,
+    0
+  ],
+  "valid_pressure_frames_per_channel": [
+    4058,
+    4058,
+    4058,
+    4058
+  ],
+  "available_quaternion_frames_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "nonzero_available_quaternion_frames_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "quaternion_norm_failures_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "imu_axis_rail_hits_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "pressure_adc_4095_counts": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "orientation_sources": {
+    "unavailable": 4058
+  },
+  "imu_masks": {
+    "0x00": 27,
+    "0x01": 4031
+  },
+  "pressure_masks": {
+    "0x0F": 4058
+  },
+  "status_flags": {
+    "0x1A00": 4058
+  },
+  "range_settings": [
+    {
+      "flags_hex": "0x1A00",
+      "ranges_recorded": true,
+      "accel_range_g": 8,
+      "gyro_range_dps": 1000
+    }
+  ],
+  "channel_raw_ranges": {
+    "imu0_ax": {
+      "count": 4031,
+      "min": -9316,
+      "max": 8758,
+      "zero_count": 2
+    },
+    "imu0_ay": {
+      "count": 4031,
+      "min": -12190,
+      "max": 877,
+      "zero_count": 0
+    },
+    "imu0_az": {
+      "count": 4031,
+      "min": -5823,
+      "max": 13697,
+      "zero_count": 1
+    },
+    "imu0_gx": {
+      "count": 4031,
+      "min": -7127,
+      "max": 7974,
+      "zero_count": 0
+    },
+    "imu0_gy": {
+      "count": 4031,
+      "min": -9993,
+      "max": 9746,
+      "zero_count": 1
+    },
+    "imu0_gz": {
+      "count": 4031,
+      "min": -2804,
+      "max": 3966,
+      "zero_count": 0
+    },
+    "pressure0_adc": {
+      "count": 4058,
+      "min": 1895,
+      "max": 1983,
+      "zero_count": 0
+    },
+    "pressure1_adc": {
+      "count": 4058,
+      "min": 1899,
+      "max": 1993,
+      "zero_count": 0
+    },
+    "pressure2_adc": {
+      "count": 4058,
+      "min": 1915,
+      "max": 1959,
+      "zero_count": 0
+    },
+    "pressure3_adc": {
+      "count": 4058,
+      "min": 1898,
+      "max": 1970,
+      "zero_count": 0
+    }
+  },
+  "warnings": [
+    "No available quaternions: check flashed firmware and sensor-fusion feature.",
+    "4058 frames do not contain four fresh IMU slots.",
+    "IMU slot 1 is never marked fresh in this recording.",
+    "IMU slot 2 is never marked fresh in this recording.",
+    "IMU slot 3 is never marked fresh in this recording."
+  ],
+  "notes": [
+    "CSV payload fields preserve original integers, including unavailable-slot zeros.",
+    "Channel ranges exclude readings whose corresponding validity/source flags are unavailable.",
+    "Frame-start intervals are not I2C acquisition duration or physical sample synchronization.",
+    "Contiguous frame sequence numbers do not prove that polling captured every hardware sample.",
+    "Pressure validity means ADC channels were read, not that sensors were connected or calibrated.",
+    "Zero quaternion xyz can represent identity only when its availability flags are set."
+  ]
+}

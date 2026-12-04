@@ -1,0 +1,123 @@
+[
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/1.LEG",
+    "bytes": 499712,
+    "intended_recording": true,
+    "exit_code": 0,
+    "elapsed_s": 0.074,
+    "stdout": "Decoded 4,091 frames in 61 blocks (8192 bytes/block)\nDuration: 18.176 s; stored frame rate: 225.02 Hz\nFresh IMU counts: [4068, 0, 0, 0]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/1.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/1.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 4091 frames do not contain four fresh IMU slots.\nAudit note: IMU slot 1 is never marked fresh in this recording.\nAudit note: IMU slot 2 is never marked fresh in this recording.\nAudit note: IMU slot 3 is never marked fresh in this recording.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/1.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/1.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/2.LEG",
+    "bytes": 491520,
+    "intended_recording": true,
+    "exit_code": 0,
+    "elapsed_s": 0.069,
+    "stdout": "Decoded 4,058 frames in 60 blocks (8192 bytes/block)\nDuration: 18.029 s; stored frame rate: 225.02 Hz\nFresh IMU counts: [4031, 0, 0, 0]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/2.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/2.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 4058 frames do not contain four fresh IMU slots.\nAudit note: IMU slot 1 is never marked fresh in this recording.\nAudit note: IMU slot 2 is never marked fresh in this recording.\nAudit note: IMU slot 3 is never marked fresh in this recording.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/2.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/2.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/3.LEG",
+    "bytes": 507904,
+    "intended_recording": true,
+    "exit_code": 0,
+    "elapsed_s": 0.07,
+    "stdout": "Decoded 4,216 frames in 62 blocks (8192 bytes/block)\nDuration: 18.943 s; stored frame rate: 222.51 Hz\nFresh IMU counts: [4188, 179, 0, 0]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/3.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/3.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 4216 frames do not contain four fresh IMU slots.\nAudit note: IMU slot 2 is never marked fresh in this recording.\nAudit note: IMU slot 3 is never marked fresh in this recording.\nAudit note: 1 frame-start intervals exceed 5000 us; maximum 216074 us.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/3.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/3.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/4.LEG",
+    "bytes": 491520,
+    "intended_recording": true,
+    "exit_code": 0,
+    "elapsed_s": 0.068,
+    "stdout": "Decoded 4,037 frames in 60 blocks (8192 bytes/block)\nDuration: 20.051 s; stored frame rate: 201.28 Hz\nFresh IMU counts: [4030, 0, 0, 0]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/4.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/4.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 4037 frames do not contain four fresh IMU slots.\nAudit note: IMU slot 1 is never marked fresh in this recording.\nAudit note: IMU slot 2 is never marked fresh in this recording.\nAudit note: IMU slot 3 is never marked fresh in this recording.\nAudit note: Recorded sequence discontinuities exist; inspect the per-row sequence_delta.\nAudit note: 7 frame-start intervals exceed 5000 us; maximum 306704 us.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/4.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/4.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/5.LEG",
+    "bytes": 532480,
+    "intended_recording": true,
+    "exit_code": 0,
+    "elapsed_s": 0.071,
+    "stdout": "Decoded 4,380 frames in 65 blocks (8192 bytes/block)\nDuration: 19.460 s; stored frame rate: 225.02 Hz\nFresh IMU counts: [4370, 0, 0, 0]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/5.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/5.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 4380 frames do not contain four fresh IMU slots.\nAudit note: IMU slot 1 is never marked fresh in this recording.\nAudit note: IMU slot 2 is never marked fresh in this recording.\nAudit note: IMU slot 3 is never marked fresh in this recording.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/5.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/5.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/6.LEG",
+    "bytes": 417792,
+    "intended_recording": true,
+    "exit_code": 0,
+    "elapsed_s": 0.088,
+    "stdout": "Decoded 3,427 frames in 51 blocks (8192 bytes/block)\nDuration: 15.496 s; stored frame rate: 221.09 Hz\nFresh IMU counts: [3425, 3378, 3423, 2765]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/6.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/6.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 709 frames do not contain four fresh IMU slots.\nAudit note: 3 frame-start intervals exceed 5000 us; maximum 215688 us.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/6.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/6.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/7.LEG",
+    "bytes": 417792,
+    "intended_recording": true,
+    "exit_code": 0,
+    "elapsed_s": 0.082,
+    "stdout": "Decoded 3,448 frames in 51 blocks (8192 bytes/block)\nDuration: 15.318 s; stored frame rate: 225.02 Hz\nFresh IMU counts: [3439, 3302, 3441, 803]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/7.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/7.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 2694 frames do not contain four fresh IMU slots.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/7.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/7.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/8.LEG",
+    "bytes": 385024,
+    "intended_recording": true,
+    "exit_code": 0,
+    "elapsed_s": 0.075,
+    "stdout": "Decoded 3,170 frames in 47 blocks (8192 bytes/block)\nDuration: 14.724 s; stored frame rate: 215.23 Hz\nFresh IMU counts: [3169, 3090, 3164, 487]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/8.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/8.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 2703 frames do not contain four fresh IMU slots.\nAudit note: 5 frame-start intervals exceed 5000 us; maximum 292735 us.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/8.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/8.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/9.LEG",
+    "bytes": 331776,
+    "intended_recording": false,
+    "exit_code": 0,
+    "elapsed_s": 0.064,
+    "stdout": "Decoded 2,731 frames in 27 blocks (12288 bytes/block)\nDuration: 12.131 s; stored frame rate: 225.03 Hz\nFresh IMU counts: [2714, 0, 2701, 0]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/9.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/9.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 2731 frames do not contain four fresh IMU slots.\nAudit note: IMU slot 1 is never marked fresh in this recording.\nAudit note: IMU slot 3 is never marked fresh in this recording.\nAudit note: 2 frame-start intervals exceed 5000 us; maximum 5067 us.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/9.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/9.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/10.LEG",
+    "bytes": 73728,
+    "intended_recording": false,
+    "exit_code": 0,
+    "elapsed_s": 0.037,
+    "stdout": "Decoded 515 frames in 6 blocks (12288 bytes/block)\nDuration: 2.284 s; stored frame rate: 225.08 Hz\nFresh IMU counts: [515, 0, 505, 0]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/10.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/10.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 515 frames do not contain four fresh IMU slots.\nAudit note: IMU slot 1 is never marked fresh in this recording.\nAudit note: IMU slot 3 is never marked fresh in this recording.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/10.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/10.summary.json"
+  },
+  {
+    "input": "EX_MicroSD_Data/Alex_Data/11.LEG",
+    "bytes": 147456,
+    "intended_recording": false,
+    "exit_code": 0,
+    "elapsed_s": 0.044,
+    "stdout": "Decoded 1,136 frames in 12 blocks (12288 bytes/block)\nDuration: 5.044 s; stored frame rate: 225.03 Hz\nFresh IMU counts: [1124, 0, 1133, 0]\nAvailable quaternion counts: [0, 0, 0, 0]\nCSV: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/11.csv\nAudit: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/11.summary.json\nAudit note: No available quaternions: check flashed firmware and sensor-fusion feature.\nAudit note: 1136 frames do not contain four fresh IMU slots.\nAudit note: IMU slot 1 is never marked fresh in this recording.\nAudit note: IMU slot 3 is never marked fresh in this recording.\n",
+    "stderr": "",
+    "csv": "EX_MicroSD_Data/Alex_Data_processed/11.csv",
+    "summary": "EX_MicroSD_Data/Alex_Data_processed/11.summary.json"
+  }
+]

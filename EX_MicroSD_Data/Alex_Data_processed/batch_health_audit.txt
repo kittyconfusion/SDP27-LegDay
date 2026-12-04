@@ -1,0 +1,34 @@
+Alex data batch audit
+=====================
+Files 1-8 are the intended recordings; 9-11 are possible scraps per the user.
+All 11 .LEG inputs decoded successfully and their hashes were verified.
+Original .LEG files were not changed.
+
+File  Seconds   Hz      Fresh IMU slots 0/1/2/3 (%)        All 4 (%)  Missing frame sequences
+1.LEG   18.176  225.02   99.44/  0.00/  0.00/  0.00       0.00  0
+2.LEG   18.029  225.02   99.33/  0.00/  0.00/  0.00       0.00  0
+3.LEG   18.943  222.51   99.34/  4.25/  0.00/  0.00       0.00  0
+4.LEG   20.051  201.28   99.83/  0.00/  0.00/  0.00       0.00  476
+5.LEG   19.460  225.02   99.77/  0.00/  0.00/  0.00       0.00  0
+6.LEG   15.496  221.09   99.94/ 98.57/ 99.88/ 80.68      79.31  0
+7.LEG   15.318  225.02   99.74/ 95.77/ 99.80/ 23.29      21.87  0
+8.LEG   14.724  215.23   99.97/ 97.48/ 99.81/ 15.36      14.73  0
+9.LEG   12.131  225.03   99.38/  0.00/ 98.90/  0.00       0.00  0
+10.LEG   2.284  225.08  100.00/  0.00/ 98.06/  0.00       0.00  0
+11.LEG   5.044  225.03   98.94/  0.00/ 99.74/  0.00       0.00  0
+
+Assessment:
+- Files 1-5: no complete four-IMU frames; primarily only slot 0 is available.
+- Files 6-8: slots 0-2 mostly available; slot 3 is available in about 81%, 23%, and 15% of frames.
+- None of the files contains available quaternions.
+- Keep raw files for diagnostics and possible subset analysis; do not use them as clean complete four-IMU training captures.
+- Missing orientation might be reconstructed offline from valid raw samples; missing IMU measurements cannot be recovered from zero placeholders.
+- Pressure readings are preserved; classifier-side pressure exclusion remains a separate task.
+
+For exact timing gaps, per-slot missing runs, saturation counts, and warnings, see batch_health_audit.json and each file summary.
+
+Additional quality findings:
+- 4.LEG: 476 missing frame sequence numbers.
+- 3.LEG, 6.LEG, and 8.LEG: timestamp gaps of about 216 ms, 216 ms, and 293 ms, respectively, despite contiguous stored frame sequences.
+- 7.LEG: IMU 1 has 3,093 saturated axis readings across 3,093 frames; see JSON for per-axis counts.
+- 6.LEG is the best of the first eight for partial analysis, but requires gap/validity handling and is not a clean complete recording.

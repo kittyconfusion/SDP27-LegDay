@@ -1,0 +1,1582 @@
+{
+  "decoder": "tools/decode_leg.py",
+  "all_inputs_decoded": true,
+  "input_files": 11,
+  "intended_files": "1.LEG through 8.LEG",
+  "possible_scraps": "9.LEG through 11.LEG, per user; not discarded",
+  "interpretation": [
+    "Fresh mask bits describe new samples in individual frames, not proof of physical disconnection or initialization failure.",
+    "No quaternions were recorded; offline fusion may be possible for available raw IMUs but cannot recover absent samples.",
+    "Pressure ADC readings are preserved; disconnected pressure channels must be excluded at classifier preprocessing per user instruction.",
+    "Motion labels, mounting orientations, and collection conditions are not established by numeric filenames.",
+    "Do not treat zero-filled unavailable IMU slots as real stationary observations."
+  ],
+  "files": [
+    {
+      "file": "1.LEG",
+      "intended_recording": true,
+      "frames": 4091,
+      "duration_s": 18.175863,
+      "frame_rate_hz": 225.02370313860752,
+      "fresh_frames_per_imu": [
+        4068,
+        0,
+        0,
+        0
+      ],
+      "fresh_percent_per_imu": [
+        99.438,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_four_fresh_frames": 0,
+      "all_four_fresh_percent": 0.0,
+      "longest_missing_run_frames_per_imu": [
+        10,
+        4091,
+        4091,
+        4091
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.044436,
+        18.175863,
+        18.175863,
+        18.175863
+      ],
+      "longest_all_four_fresh_run_frames": 0,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 4318,
+        "mean": 4443.976283618582,
+        "median": 4444.0,
+        "p95": 4468,
+        "max": 4599,
+        "above_5000_us": 0
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 4091,
+          "min": 1903,
+          "max": 1988,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 4091,
+          "min": 1875,
+          "max": 2002,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 4091,
+          "min": 1913,
+          "max": 1971,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 4091,
+          "min": 1890,
+          "max": 1975,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "4091 frames do not contain four fresh IMU slots.",
+        "IMU slot 1 is never marked fresh in this recording.",
+        "IMU slot 2 is never marked fresh in this recording.",
+        "IMU slot 3 is never marked fresh in this recording."
+      ],
+      "assessment": "Incomplete IMU capture: only slot 0 consistently present; unsuitable as complete four-IMU training data.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "2.LEG",
+      "intended_recording": true,
+      "frames": 4058,
+      "duration_s": 18.029214,
+      "frame_rate_hz": 225.02367546361145,
+      "fresh_frames_per_imu": [
+        4031,
+        0,
+        0,
+        0
+      ],
+      "fresh_percent_per_imu": [
+        99.335,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_four_fresh_frames": 0,
+      "all_four_fresh_percent": 0.0,
+      "longest_missing_run_frames_per_imu": [
+        11,
+        4058,
+        4058,
+        4058
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.048877,
+        18.029214,
+        18.029214,
+        18.029214
+      ],
+      "longest_all_four_fresh_run_frames": 0,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 4335,
+        "mean": 4443.976830170076,
+        "median": 4444.0,
+        "p95": 4469,
+        "max": 4577,
+        "above_5000_us": 0
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 4058,
+          "min": 1895,
+          "max": 1983,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 4058,
+          "min": 1899,
+          "max": 1993,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 4058,
+          "min": 1915,
+          "max": 1959,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 4058,
+          "min": 1898,
+          "max": 1970,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "4058 frames do not contain four fresh IMU slots.",
+        "IMU slot 1 is never marked fresh in this recording.",
+        "IMU slot 2 is never marked fresh in this recording.",
+        "IMU slot 3 is never marked fresh in this recording."
+      ],
+      "assessment": "Incomplete IMU capture: only slot 0 consistently present; unsuitable as complete four-IMU training data.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "3.LEG",
+      "intended_recording": true,
+      "frames": 4216,
+      "duration_s": 18.943019,
+      "frame_rate_hz": 222.50941098670702,
+      "fresh_frames_per_imu": [
+        4188,
+        179,
+        0,
+        0
+      ],
+      "fresh_percent_per_imu": [
+        99.336,
+        4.246,
+        0.0,
+        0.0
+      ],
+      "all_four_fresh_frames": 0,
+      "all_four_fresh_percent": 0.0,
+      "longest_missing_run_frames_per_imu": [
+        10,
+        4037,
+        4216,
+        4216
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.216074,
+        17.936009,
+        18.943019,
+        18.943019
+      ],
+      "longest_all_four_fresh_run_frames": 0,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 4281,
+        "mean": 4494.191933570582,
+        "median": 4444.0,
+        "p95": 4465,
+        "max": 216074,
+        "above_5000_us": 1
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 4216,
+          "min": 1899,
+          "max": 1981,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 4216,
+          "min": 1882,
+          "max": 2005,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 4216,
+          "min": 1919,
+          "max": 1963,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 4216,
+          "min": 1913,
+          "max": 1972,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "4216 frames do not contain four fresh IMU slots.",
+        "IMU slot 2 is never marked fresh in this recording.",
+        "IMU slot 3 is never marked fresh in this recording.",
+        "1 frame-start intervals exceed 5000 us; maximum 216074 us."
+      ],
+      "assessment": "Incomplete IMU capture: only slot 0 consistently present; unsuitable as complete four-IMU training data.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "4.LEG",
+      "intended_recording": true,
+      "frames": 4037,
+      "duration_s": 20.051238,
+      "frame_rate_hz": 201.28432967580355,
+      "fresh_frames_per_imu": [
+        4030,
+        0,
+        0,
+        0
+      ],
+      "fresh_percent_per_imu": [
+        99.827,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_four_fresh_frames": 0,
+      "all_four_fresh_percent": 0.0,
+      "longest_missing_run_frames_per_imu": [
+        2,
+        4037,
+        4037,
+        4037
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.008905,
+        20.051238,
+        20.051238,
+        20.051238
+      ],
+      "longest_all_four_fresh_run_frames": 0,
+      "missing_frame_sequence_numbers": 476,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 4328,
+        "mean": 4968.096630327056,
+        "median": 4444.0,
+        "p95": 4464,
+        "max": 306704,
+        "above_5000_us": 7
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 4037,
+          "min": 1885,
+          "max": 1975,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 4037,
+          "min": 1883,
+          "max": 1999,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 4037,
+          "min": 1912,
+          "max": 1965,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 4037,
+          "min": 1909,
+          "max": 1973,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "4037 frames do not contain four fresh IMU slots.",
+        "IMU slot 1 is never marked fresh in this recording.",
+        "IMU slot 2 is never marked fresh in this recording.",
+        "IMU slot 3 is never marked fresh in this recording.",
+        "Recorded sequence discontinuities exist; inspect the per-row sequence_delta.",
+        "7 frame-start intervals exceed 5000 us; maximum 306704 us."
+      ],
+      "assessment": "Incomplete IMU capture: only slot 0 consistently present; unsuitable as complete four-IMU training data. Additionally 476 frame sequence numbers are absent.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "5.LEG",
+      "intended_recording": true,
+      "frames": 4380,
+      "duration_s": 19.46022,
+      "frame_rate_hz": 225.0231497896735,
+      "fresh_frames_per_imu": [
+        4370,
+        0,
+        0,
+        0
+      ],
+      "fresh_percent_per_imu": [
+        99.772,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_four_fresh_frames": 0,
+      "all_four_fresh_percent": 0.0,
+      "longest_missing_run_frames_per_imu": [
+        5,
+        4380,
+        4380,
+        4380
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.022218,
+        19.46022,
+        19.46022,
+        19.46022
+      ],
+      "longest_all_four_fresh_run_frames": 0,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 4303,
+        "mean": 4443.987211692167,
+        "median": 4444.0,
+        "p95": 4467,
+        "max": 4619,
+        "above_5000_us": 0
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 4380,
+          "min": 1912,
+          "max": 1979,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 4380,
+          "min": 1843,
+          "max": 2003,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 4380,
+          "min": 1901,
+          "max": 1975,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 4380,
+          "min": 1911,
+          "max": 1971,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "4380 frames do not contain four fresh IMU slots.",
+        "IMU slot 1 is never marked fresh in this recording.",
+        "IMU slot 2 is never marked fresh in this recording.",
+        "IMU slot 3 is never marked fresh in this recording."
+      ],
+      "assessment": "Incomplete IMU capture: only slot 0 consistently present; unsuitable as complete four-IMU training data.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "6.LEG",
+      "intended_recording": true,
+      "frames": 3427,
+      "duration_s": 15.4962,
+      "frame_rate_hz": 221.0864599062996,
+      "fresh_frames_per_imu": [
+        3425,
+        3378,
+        3423,
+        2765
+      ],
+      "fresh_percent_per_imu": [
+        99.942,
+        98.57,
+        99.883,
+        80.683
+      ],
+      "all_four_fresh_frames": 2718,
+      "all_four_fresh_percent": 79.311,
+      "longest_missing_run_frames_per_imu": [
+        1,
+        13,
+        1,
+        37
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.004483,
+        0.057781,
+        0.215688,
+        0.242337
+      ],
+      "longest_all_four_fresh_run_frames": 121,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 4316,
+        "mean": 4523.1173380035025,
+        "median": 4444.0,
+        "p95": 4472,
+        "max": 215688,
+        "above_5000_us": 3
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 3427,
+          "min": 1865,
+          "max": 1994,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 3427,
+          "min": 1908,
+          "max": 1997,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 3427,
+          "min": 1918,
+          "max": 1967,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 3427,
+          "min": 1908,
+          "max": 1967,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "709 frames do not contain four fresh IMU slots.",
+        "3 frame-start intervals exceed 5000 us; maximum 215688 us."
+      ],
+      "assessment": "Best candidate among first eight for carefully selected or masked analysis, but slot 3 is missing in about 19% of frames and there is a ~216ms timestamp gap. No recorded quaternions.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "7.LEG",
+      "intended_recording": true,
+      "frames": 3448,
+      "duration_s": 15.318351,
+      "frame_rate_hz": 225.0242209491087,
+      "fresh_frames_per_imu": [
+        3439,
+        3302,
+        3441,
+        803
+      ],
+      "fresh_percent_per_imu": [
+        99.739,
+        95.766,
+        99.797,
+        23.289
+      ],
+      "all_four_fresh_frames": 754,
+      "all_four_fresh_percent": 21.868,
+      "longest_missing_run_frames_per_imu": [
+        2,
+        28,
+        1,
+        2478
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.008748,
+        0.124415,
+        0.004478,
+        11.007777
+      ],
+      "longest_all_four_fresh_run_frames": 120,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 4325,
+        "mean": 4443.966057441253,
+        "median": 4443.0,
+        "p95": 4473,
+        "max": 4586,
+        "above_5000_us": 0
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        3093,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 3448,
+          "min": 1895,
+          "max": 1981,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 3448,
+          "min": 1881,
+          "max": 1983,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 3448,
+          "min": 1915,
+          "max": 1958,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 3448,
+          "min": 1911,
+          "max": 1971,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "2694 frames do not contain four fresh IMU slots."
+      ],
+      "assessment": "Severely degraded: slot 3 missing in most frames, and slot 1 has many saturated raw axis readings; avoid as clean training data.",
+      "saturated_frames_per_imu": [
+        0,
+        3093,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          3093,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "8.LEG",
+      "intended_recording": true,
+      "frames": 3170,
+      "duration_s": 14.72402,
+      "frame_rate_hz": 215.22654818453114,
+      "fresh_frames_per_imu": [
+        3169,
+        3090,
+        3164,
+        487
+      ],
+      "fresh_percent_per_imu": [
+        99.968,
+        97.476,
+        99.811,
+        15.363
+      ],
+      "all_four_fresh_frames": 467,
+      "all_four_fresh_percent": 14.732,
+      "longest_missing_run_frames_per_imu": [
+        1,
+        14,
+        1,
+        2593
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.004455,
+        0.062216,
+        0.292735,
+        11.940552
+      ],
+      "longest_all_four_fresh_run_frames": 89,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 4310,
+        "mean": 4646.266961186494,
+        "median": 4444.0,
+        "p95": 4475,
+        "max": 292735,
+        "above_5000_us": 5
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 3170,
+          "min": 1845,
+          "max": 2023,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 3170,
+          "min": 1902,
+          "max": 1975,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 3170,
+          "min": 1926,
+          "max": 1960,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 3170,
+          "min": 1900,
+          "max": 1967,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "2703 frames do not contain four fresh IMU slots.",
+        "5 frame-start intervals exceed 5000 us; maximum 292735 us."
+      ],
+      "assessment": "Partial four-IMU capture: slot 3 frequently unavailable; retain for diagnostics or explicitly masked/subset analysis, not clean complete four-IMU training data.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "9.LEG",
+      "intended_recording": false,
+      "frames": 2731,
+      "duration_s": 12.131476,
+      "frame_rate_hz": 225.034447580822,
+      "fresh_frames_per_imu": [
+        2714,
+        0,
+        2701,
+        0
+      ],
+      "fresh_percent_per_imu": [
+        99.378,
+        0.0,
+        98.902,
+        0.0
+      ],
+      "all_four_fresh_frames": 0,
+      "all_four_fresh_percent": 0.0,
+      "longest_missing_run_frames_per_imu": [
+        1,
+        2731,
+        1,
+        2731
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.004532,
+        12.131476,
+        0.004658,
+        12.131476
+      ],
+      "longest_all_four_fresh_run_frames": 0,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 3867,
+        "mean": 4443.764102564102,
+        "median": 4444.0,
+        "p95": 4519,
+        "max": 5067,
+        "above_5000_us": 2
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 2731,
+          "min": 1902,
+          "max": 1981,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 2731,
+          "min": 1904,
+          "max": 1980,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 2731,
+          "min": 1919,
+          "max": 1956,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 2731,
+          "min": 1906,
+          "max": 1973,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "2731 frames do not contain four fresh IMU slots.",
+        "IMU slot 1 is never marked fresh in this recording.",
+        "IMU slot 3 is never marked fresh in this recording.",
+        "2 frame-start intervals exceed 5000 us; maximum 5067 us."
+      ],
+      "assessment": "User considers these possible scraps; assessed separately. Incomplete IMU capture, primarily slots 0 and 2.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "10.LEG",
+      "intended_recording": false,
+      "frames": 515,
+      "duration_s": 2.283661,
+      "frame_rate_hz": 225.07718965293012,
+      "fresh_frames_per_imu": [
+        515,
+        0,
+        505,
+        0
+      ],
+      "fresh_percent_per_imu": [
+        100.0,
+        0.0,
+        98.058,
+        0.0
+      ],
+      "all_four_fresh_frames": 0,
+      "all_four_fresh_percent": 0.0,
+      "longest_missing_run_frames_per_imu": [
+        0,
+        515,
+        1,
+        515
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.0,
+        2.283661,
+        0.004525,
+        2.283661
+      ],
+      "longest_all_four_fresh_run_frames": 0,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 3983,
+        "mean": 4442.920233463035,
+        "median": 4444.0,
+        "p95": 4510,
+        "max": 4832,
+        "above_5000_us": 0
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 515,
+          "min": 1909,
+          "max": 1965,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 515,
+          "min": 1916,
+          "max": 1963,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 515,
+          "min": 1927,
+          "max": 1959,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 515,
+          "min": 1899,
+          "max": 1964,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "515 frames do not contain four fresh IMU slots.",
+        "IMU slot 1 is never marked fresh in this recording.",
+        "IMU slot 3 is never marked fresh in this recording."
+      ],
+      "assessment": "User considers these possible scraps; assessed separately. Incomplete IMU capture, primarily slots 0 and 2.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "11.LEG",
+      "intended_recording": false,
+      "frames": 1136,
+      "duration_s": 5.043761,
+      "frame_rate_hz": 225.0304881615128,
+      "fresh_frames_per_imu": [
+        1124,
+        0,
+        1133,
+        0
+      ],
+      "fresh_percent_per_imu": [
+        98.944,
+        0.0,
+        99.736,
+        0.0
+      ],
+      "all_four_fresh_frames": 0,
+      "all_four_fresh_percent": 0.0,
+      "longest_missing_run_frames_per_imu": [
+        1,
+        1136,
+        1,
+        1136
+      ],
+      "longest_missing_run_s_per_imu": [
+        0.004612,
+        5.043761,
+        0.004473,
+        5.043761
+      ],
+      "longest_all_four_fresh_run_frames": 0,
+      "missing_frame_sequence_numbers": 0,
+      "sequence_discontinuities": {
+        "duplicate_sequences": 0,
+        "backward_sequence_jumps": 0,
+        "nonincreasing_timestamps": 0
+      },
+      "frame_intervals_us": {
+        "min": 4070,
+        "mean": 4443.842290748898,
+        "median": 4444.0,
+        "p95": 4532,
+        "max": 4851,
+        "above_5000_us": 0
+      },
+      "available_quaternion_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "imu_axis_rail_hits_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "range_settings": [
+        {
+          "flags_hex": "0x1A00",
+          "ranges_recorded": true,
+          "accel_range_g": 8,
+          "gyro_range_dps": 1000
+        }
+      ],
+      "pressure_raw_ranges": {
+        "pressure0_adc": {
+          "count": 1136,
+          "min": 1911,
+          "max": 1971,
+          "zero_count": 0
+        },
+        "pressure1_adc": {
+          "count": 1136,
+          "min": 1913,
+          "max": 1975,
+          "zero_count": 0
+        },
+        "pressure2_adc": {
+          "count": 1136,
+          "min": 1928,
+          "max": 1950,
+          "zero_count": 0
+        },
+        "pressure3_adc": {
+          "count": 1136,
+          "min": 1911,
+          "max": 1967,
+          "zero_count": 0
+        }
+      },
+      "input_sha256_verified": true,
+      "warnings": [
+        "No available quaternions: check flashed firmware and sensor-fusion feature.",
+        "1136 frames do not contain four fresh IMU slots.",
+        "IMU slot 1 is never marked fresh in this recording.",
+        "IMU slot 3 is never marked fresh in this recording."
+      ],
+      "assessment": "User considers these possible scraps; assessed separately. Incomplete IMU capture, primarily slots 0 and 2.",
+      "saturated_frames_per_imu": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "axis_rail_hits_by_imu_and_axis_ax_ay_az_gx_gy_gz": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  ]
+}
