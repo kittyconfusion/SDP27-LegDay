@@ -3,100 +3,291 @@
 #![deny(clippy::mem_forget)] // Should not be used so deny
 #![deny(clippy::large_stack_frames)] // General compiler error if allocate > 512kb at a time (main function given exemption)
 
+#[cfg(feature = "esp32c6")]
+compile_error!("main-app will only compile on an esp32s3");
+
 mod bin;
 
-#[cfg(feature = "esp32s3")]
+use bin::sensors::{
+    ImuReader, PressureReader, SensorReader,
+    config::{AcquisitionMode, I2C_BUS_KHZ, SAMPLE_HZ},
+    frame::{self, SensorFrame},
+};
 use bin::ulp_controller;
 
+use bin::tasks::gpio_task;
+use bin::tasks::shared_status;
+use bin::tasks::shared_status::{
+    ClassifierStatus, GlobalConfig, GpioStatus, NetworkStatus, SdStatus, SensorStatus,
+};
+
+// With what functionality do we want to run with
+// Change the preset to configure which and how tasks should run
+static GLOBAL_CONFIG: GlobalConfig = shared_status::preset_classifying_no_network();
+
+// One shared rate sets both polling and the hardware divider in config.rs.
+// TODO(Nathan, Tim): verify sustained fresh counts and synchronization on hardware;
+// a nominal 225-Hz setting does not guarantee every frame has four fresh IMUs.
+const RECORD_HZ: u64 = SAMPLE_HZ;
+const BYTES_PER_FRAME: usize = frame::FRAME_BYTES;
+// Change to Demo to omit only the removable non-prosthetic lower reference.
+// TODO(Nathan, Tim): agree how the final application selects training/demo.
+// NATHAN: I am still confused about what this does. Can it be merged with the preset system now in place?
+//         I added a present_demo_day option for GLOBAL_CONFIG which could be checked against?
+const ACQUISITION_MODE: AcquisitionMode = AcquisitionMode::Training;
+// How long (in seconds) will the circular ringbuffer store?
+const FRAME_BUFFER_IN_SECONDS: f32 = 1.00 as f32;
+
+// THREADING
 use embassy_executor::Spawner;
-use embassy_time::{Duration, Timer};
-use esp_hal::clock::CpuClock;
+use embassy_time::{Duration, Instant, Ticker, Timer};
+use esp_rtos::embassy::{Executor, InterruptExecutor};
 
-#[cfg(feature = "esp32s3")]
-use esp_hal::lp_core::UlpCore;
-#[cfg(feature = "esp32s3")]
-use esp_hal::psram;
-#[cfg(feature = "esp32s3")]
-use esp_hal::system::Stack;
-#[cfg(feature = "esp32s3")]
-use static_cell::ConstStaticCell;
+// HARDWARE INTERFACES
+use esp_hal::{
+    Async,
+    clock::CpuClock,
+    delay::Delay,
+    gpio::{Input, InputConfig, Level, Output, OutputConfig, Pull},
+    i2c,
+    i2c::master::I2c,
+    interrupt::Priority,
+    lp_core::UlpCore,
+    spi,
+    spi::master::Spi,
+    system::Stack,
+    time::Rate,
+    timer::timg::TimerGroup,
+};
 
-use esp_hal::timer::timg::TimerGroup;
-use esp_println::println;
-use log;
+// SHARED DATA
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::mutex::Mutex;
 
-// Alternative to providing our own panic_handler
-// should print backtrace to serial upon fatal error
+// RESERVE LARGE MEMORY BLOCKS
+use static_cell::StaticCell;
+
+// SHARED BUFFER
+use ringbuffer::{ConstGenericRingBuffer, RingBuffer};
+
 use esp_backtrace as _;
+use log::{self, debug, error, info, warn};
 
 extern crate alloc;
-// use esp_alloc::Internal/External Memory to specify sram vs psram
+
+// FANCY STRING FORMATTING
+use alloc::format;
+
+//  === THREAD-SAFE VARIABLES ===
+static GPIO_STATUS: Mutex<CriticalSectionRawMutex, GpioStatus> = Mutex::new(GpioStatus {
+    is_power_on: false,
+    error_state: false,
+    error_timeout: None,
+});
+static NETWORK_STATUS: Mutex<CriticalSectionRawMutex, NetworkStatus> =
+    Mutex::new(NetworkStatus::Disabled);
+static CLASSIFIER_STATUS: Mutex<CriticalSectionRawMutex, ClassifierStatus> =
+    Mutex::new(ClassifierStatus::Placeholder);
+static SENSOR_STATUS: Mutex<CriticalSectionRawMutex, SensorStatus> =
+    Mutex::new(SensorStatus::Placeholder);
+static SD_STATUS: Mutex<CriticalSectionRawMutex, SdStatus> = Mutex::new(SdStatus::Disabled);
+
+// Acquisition continues while SD recording is off. A future simulation transport
+// can copy this snapshot without owning/reinitializing the hardware reader.
+// TODO(Nathan, Tim): this is latest-only, not a lossless stream. Transport and
+// quaternion generation remain their owners' work; use sequence to spot gaps.
+static LATEST_SENSOR_FRAME: Mutex<CriticalSectionRawMutex, Option<SensorFrame>> = Mutex::new(None);
+
+pub async fn latest_sensor_frame() -> Option<SensorFrame> {
+    *LATEST_SENSOR_FRAME.lock().await
+}
+
+// Main thread-shared data buffer. RingBuffer loops around instead of overflowing and handles a whole lot for us, round up
+const RING_SIZE: usize = (FRAME_BUFFER_IN_SECONDS * RECORD_HZ as f32 + 0.9999 as f32) as usize;
+static RING: Mutex<CriticalSectionRawMutex, ConstGenericRingBuffer<SensorFrame, RING_SIZE>> =
+    Mutex::new(ConstGenericRingBuffer::new());
+
+// NOTE: Be careful about passing this BETWEEN cores because can end up in spinloop, just take care
+// For other things may want to use critical_section mutex that is caveated
+// CriticalSectionRawMutex may be needed for other circumstances
+// Note that SPI0 and SPI1 are reserved for Flash and PSRAM so use SPI2 and SPI3
+static I2C0_BUS: StaticCell<Mutex<CriticalSectionRawMutex, I2c<'static, Async>>> =
+    StaticCell::new();
+static I2C1_BUS: StaticCell<Mutex<CriticalSectionRawMutex, I2c<'static, Async>>> =
+    StaticCell::new();
+// static SPI2_BUS: StaticCell<Mutex<CriticalSectionRawMutex, Spi<'static, Async>>> =
+//     StaticCell::new();
+
+// CORE 1 HAS 32 K OF STACK SPACE
+// ESP-RADIO recommends 16K + 16K for classifier
+static CORE1_STACK: StaticCell<Stack<{ 1024 * 16 * 2 }>> = StaticCell::new();
 
 // Creates a default app-descriptor required by the esp-idf bootloader. aka makes things work right.
 esp_bootloader_esp_idf::esp_app_desc!();
 
-// Only need the Core 1 stack if the core actually exists
-#[cfg(feature = "esp32s3")]
-static CORE1_STACK: ConstStaticCell<Stack<8192>> = ConstStaticCell::new(Stack::new());
-
 // suppress compiler complaining about memory allocation
 #[allow(clippy::large_stack_frames)]
 #[esp_rtos::main]
-async fn main(_spawner: Spawner) -> ! {
-    esp_println::logger::init_logger_from_env(); // Makes log:: work
+async fn main(spawner: Spawner) -> ! {
+    esp_println::logger::init_logger_from_env(); // Makes error!, info!, etc. work
+    info!("Start'er up");
+
+    // ======= BOILERPLACE INITIALIZATION ========
 
     let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
     let peripherals = esp_hal::init(config);
+    let delay = Delay::new();
 
-    // This is ram used by the bootloader and will be left otherwise unused
-    // able to be used for dynamic memory allocation
-    #[cfg(feature = "esp32s3")]
+    // Reclaim RAM used for startup
     esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 73744);
 
-    #[cfg(feature = "esp32c6")]
-    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 65536);
-
-    // COEX (the coexistance engine for wifi and bluetooth at the same time) needs more RAM
-    // esp_alloc::heap_allocator!(size: 64 * 1024);
-
+    // Start RTOS
     let timg0 = TimerGroup::new(peripherals.TIMG0);
     esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
 
-    log::info!("Embassy initialized!");
+    // Enable the use of extenal 8 mb psram
+    let psram_config = esp_hal::psram::PsramConfig {
+        ram_frequency: esp_hal::psram::SpiRamFreq::Freq80m,
+        ..Default::default()
+    };
 
-    #[cfg(feature = "esp32s3")]
-    {
-        esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram);
+    esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram, psram_config);
 
-        let mut ulp_core = UlpCore::new(peripherals.ULP_RISCV_CORE);
-        ulp_controller::init(&mut ulp_core);
+    // Currently a stub. Low power coprocessor
+    let mut ulp_core = UlpCore::new(peripherals.ULP_RISCV_CORE);
+    ulp_controller::init(&mut ulp_core);
 
-        log::info!("S3 initialized");
-        esp_rtos::start_second_core(
-            peripherals.CPU_CTRL,
-            peripherals.FROM_CPU_INTR1,
-            CORE1_STACK.take(),
-            || {
-                // This is the second core (core 1)'s main loop!
-                log::info!("Core 1 running!");
-                // and immediately doing nothing (except for background async tasks)
-            },
-        );
-        loop {
-            log::info!("");
-            Timer::after(Duration::from_secs(5)).await;
-        }
+    // ======= GPIO PINS =======
+    // SPI 2
+    //let sclk = peripherals.GPIO47;
+    //let miso = peripherals.GPIO38;
+    //let mosi = peripherals.GPIO21;
+    //let cs = peripherals.GPIO18;
+
+    // I2C 0
+    let sda0 = peripherals.GPIO11;
+    let scl0 = peripherals.GPIO12;
+
+    // I2C 1
+    let sda1 = peripherals.GPIO13;
+    let scl1 = peripherals.GPIO14;
+
+    let pressure = PressureReader::new(
+        peripherals.ADC1,
+        peripherals.GPIO1,
+        peripherals.GPIO2,
+        peripherals.GPIO3,
+        peripherals.GPIO4,
+    );
+
+    // GPIO
+    let power_light = Output::new(peripherals.GPIO18, Level::High, OutputConfig::default());
+    let network_connect_light =
+        Output::new(peripherals.GPIO17, Level::High, OutputConfig::default());
+    let classifier_light = Output::new(peripherals.GPIO6, Level::High, OutputConfig::default());
+    let on_switch = Input::new(
+        peripherals.GPIO7,
+        InputConfig::default().with_pull(Pull::Up),
+    );
+
+    // ======= THREAD SETUP =======
+    // Core 0 needs to setup both I2C busses
+    // THREAD: Sensors and Data -> Classifier Buffer
+    // THREAD: GPIO             -> Global enum and status display
+    //
+    // Core 1
+    // THREAD: Network
+    // THREAD: Classifier       -> Pass data to network
+
+    // Start Core 1, create SPI bus, and start SD thread
+    esp_rtos::start_second_core(
+        peripherals.CPU_CTRL,
+        peripherals.FROM_CPU_INTR1,
+        CORE1_STACK.init(Stack::new()),
+        move || {
+            // Core 1 needs its own executor so that Core 0 can still spawn tasks
+            // For the future: Executors can have special interrupt-driven priorities to ensure they run on time
+            static EXECUTOR: StaticCell<Executor> = StaticCell::new();
+            let executor = EXECUTOR.init(Executor::new());
+            executor.run(|spawner: Spawner| {
+                if GLOBAL_CONFIG.is_classifying {
+                    // Create the classifying task thread
+                }
+                if GLOBAL_CONFIG.is_networking {
+                    // Create the network task thread
+                }
+                if GLOBAL_CONFIG.is_sd_recording {
+                    // Create the sd card recorder on Core 1 because it is blocking
+                }
+                info!("Core 1 fully initialized");
+            });
+        },
+    );
+
+    // ======= CORE 0 THREADING =======
+    // Setup async I2C busses and add them to their mutex to allow multiple-thread use
+    let i2c0 = I2c::new(
+        peripherals.I2C0,
+        i2c::master::Config::default().with_frequency(Rate::from_khz(I2C_BUS_KHZ)),
+    )
+    .unwrap()
+    .with_sda(sda0)
+    .with_scl(scl0)
+    .into_async();
+
+    let i2c1 = I2c::new(
+        peripherals.I2C1,
+        i2c::master::Config::default().with_frequency(Rate::from_khz(I2C_BUS_KHZ)),
+    )
+    .unwrap()
+    .with_sda(sda1)
+    .with_scl(scl1)
+    .into_async();
+
+    // These are currently only used by 1 thread but it should be trivial to share usage
+    let shared_i2c0 = I2C0_BUS.init(Mutex::new(i2c0));
+    let shared_i2c1 = I2C1_BUS.init(Mutex::new(i2c1));
+
+    //let rec_switch = Input::new(recording_switch, InputConfig::default().with_pull(Pull::Up));
+    //let rec_light = Output::new(recording_light, Level::Low, OutputConfig::default());
+
+    if GLOBAL_CONFIG.is_sd_readback == false {
+        // We want the sensor readout to run with high (preemptive) priority
+        // All other tasks spawned on Core 0 should be flexible in their timing
+        static HIGH_PRIORITY_EXECUTOR: StaticCell<InterruptExecutor<2>> = StaticCell::new();
+        let high_priority_spawner = HIGH_PRIORITY_EXECUTOR
+            .init(InterruptExecutor::new(peripherals.FROM_CPU_INTR2))
+            .start(Priority::Priority3);
+
+        // Start up sensor thread task
+    } else {
+        // Start up sd card reader
     }
-    #[cfg(feature = "esp32c6")]
-    {
-        log::info!("C6 initialized");
-        loop {
-            log::info!("Hello world!");
-            Timer::after(Duration::from_secs(5)).await;
-        }
+    if GLOBAL_CONFIG.is_gpio_connected {
+        // Start up gpio thread task
+        spawner.spawn(
+            gpio_task::gpio_loop(
+                GLOBAL_CONFIG,
+                &GPIO_STATUS,
+                &NETWORK_STATUS,
+                &SENSOR_STATUS,
+                &CLASSIFIER_STATUS,
+                power_light,
+                network_connect_light,
+                classifier_light,
+                on_switch,
+                shared_i2c0,
+            )
+            .expect("Unable to create the spawn task gpio_loop :((("),
+        );
+    }
+
+    info!("Core 0 fully initialized");
+
+    // Core 0 cannot return from main. This makes sure that idle time is spent in
+    // yielding sleep as opposed to a spinlock
+    // In the future, a sleep mode communicating with the ulpcore will likely have logic here
+    loop {
+        Timer::after_secs(1).await;
     }
 }
-
-// create chip specific code with
-// if cfg!(feature = "esp32s3")  // chooses whether to run at run-time
-// #[cfg(feature = "esp32s3")]   // chooses whether to include (at all) at compile-time
