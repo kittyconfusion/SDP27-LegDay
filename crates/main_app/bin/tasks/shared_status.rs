@@ -1,5 +1,5 @@
-use alloc::string::String;
 use embassy_time::Instant;
+use heapless::String;
 
 // Do we want a global ErrorType enum for errors that we want to display / report to the end user?
 // Could have a short buffer of ErrorTypes that can be read out by both GPIO and Networking threads
@@ -92,9 +92,10 @@ pub enum SdStatus {
         is_active: bool,
     },
     Readback {
-        file_name: String,
+        file_name: String<12>, // ShortFileNames are used (8.3 standard with no need for extra null terminator)
         phase: ReadbackPhase,
-        time_left: u16,
+        time_left_ms: u32,
+        playback_hz: u16,
     },
 }
 

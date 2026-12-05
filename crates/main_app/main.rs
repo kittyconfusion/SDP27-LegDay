@@ -25,6 +25,10 @@ use bin::tasks::shared_status::{
 // Change the preset to configure which and how tasks should run
 static GLOBAL_CONFIG: GlobalConfig = shared_status::preset_classifying_no_network();
 
+// Only used when actually in readback mode
+// Uses FRAME_BYTES * BATCH_SIZE * 2 bytes of ram in total for double-buffer setup
+const READBACK_BATCH_SIZE: usize = 92;
+
 // One shared rate sets both polling and the hardware divider in config.rs.
 // TODO(Nathan, Tim): verify sustained fresh counts and synchronization on hardware;
 // a nominal 225-Hz setting does not guarantee every frame has four fresh IMUs.
@@ -68,7 +72,7 @@ use embassy_sync::mutex::Mutex;
 use static_cell::StaticCell;
 
 // SHARED BUFFER
-use ringbuffer::{ConstGenericRingBuffer, RingBuffer};
+use ringbuffer::{AllocRingBuffer, ConstGenericRingBuffer, RingBuffer};
 
 use esp_backtrace as _;
 use log::{self, debug, error, info, warn};
@@ -77,6 +81,8 @@ extern crate alloc;
 
 // FANCY STRING FORMATTING
 use alloc::format;
+
+use crate::bin::tasks::sd_readback_task::{sd_readback_task, sd_sensor_upload_task};
 
 //  === THREAD-SAFE VARIABLES ===
 static GPIO_STATUS: Mutex<CriticalSectionRawMutex, GpioStatus> = Mutex::new(GpioStatus {
@@ -111,12 +117,13 @@ static RING: Mutex<CriticalSectionRawMutex, ConstGenericRingBuffer<SensorFrame, 
 // For other things may want to use critical_section mutex that is caveated
 // CriticalSectionRawMutex may be needed for other circumstances
 // Note that SPI0 and SPI1 are reserved for Flash and PSRAM so use SPI2 and SPI3
+//      SPI2 is reserved for exclusive use by the sd card
 static I2C0_BUS: StaticCell<Mutex<CriticalSectionRawMutex, I2c<'static, Async>>> =
     StaticCell::new();
 static I2C1_BUS: StaticCell<Mutex<CriticalSectionRawMutex, I2c<'static, Async>>> =
     StaticCell::new();
-// static SPI2_BUS: StaticCell<Mutex<CriticalSectionRawMutex, Spi<'static, Async>>> =
-//     StaticCell::new();
+static SPI2_BUS: StaticCell<Mutex<CriticalSectionRawMutex, Spi<'static, Async>>> =
+    StaticCell::new();
 
 // CORE 1 HAS 32 K OF STACK SPACE
 // ESP-RADIO recommends 16K + 16K for classifier
@@ -158,11 +165,11 @@ async fn main(spawner: Spawner) -> ! {
     ulp_controller::init(&mut ulp_core);
 
     // ======= GPIO PINS =======
-    // SPI 2
-    //let sclk = peripherals.GPIO47;
-    //let miso = peripherals.GPIO38;
-    //let mosi = peripherals.GPIO21;
-    //let cs = peripherals.GPIO18;
+    // SPI 2    HARDWIRED AND EXCLUSIVE TO SD CARD
+    let sclk2 = peripherals.GPIO47;
+    let miso2 = peripherals.GPIO38;
+    let mosi2 = peripherals.GPIO21;
+    let cs2 = peripherals.GPIO18;
 
     // I2C 0
     let sda0 = peripherals.GPIO11;
@@ -180,8 +187,22 @@ async fn main(spawner: Spawner) -> ! {
         peripherals.GPIO4,
     );
 
+    let spi2 = Spi::new(
+        peripherals.SPI2, // SPI 0 and 1 are for Flash and PSRAM
+        spi::master::Config::default()
+            .with_frequency(Rate::from_khz(1000))
+            .with_mode(spi::Mode::_0),
+    )
+    .unwrap()
+    .with_sck(sclk2)
+    .with_miso(miso2)
+    .with_mosi(mosi2)
+    .into_async();
+
+    let cs2 = Output::new(cs2, Level::High, OutputConfig::default());
+
     // GPIO
-    let power_light = Output::new(peripherals.GPIO18, Level::High, OutputConfig::default());
+    let power_light = Output::new(peripherals.GPIO30, Level::High, OutputConfig::default());
     let network_connect_light =
         Output::new(peripherals.GPIO17, Level::High, OutputConfig::default());
     let classifier_light = Output::new(peripherals.GPIO6, Level::High, OutputConfig::default());
@@ -218,6 +239,7 @@ async fn main(spawner: Spawner) -> ! {
                 }
                 if GLOBAL_CONFIG.is_sd_recording {
                     // Create the sd card recorder on Core 1 because it is blocking
+                    // This core will have the SPI2 bus
                 }
                 info!("Core 1 fully initialized");
             });
@@ -251,17 +273,46 @@ async fn main(spawner: Spawner) -> ! {
     //let rec_switch = Input::new(recording_switch, InputConfig::default().with_pull(Pull::Up));
     //let rec_light = Output::new(recording_light, Level::Low, OutputConfig::default());
 
-    if GLOBAL_CONFIG.is_sd_readback == false {
-        // We want the sensor readout to run with high (preemptive) priority
-        // All other tasks spawned on Core 0 should be flexible in their timing
-        static HIGH_PRIORITY_EXECUTOR: StaticCell<InterruptExecutor<2>> = StaticCell::new();
-        let high_priority_spawner = HIGH_PRIORITY_EXECUTOR
-            .init(InterruptExecutor::new(peripherals.FROM_CPU_INTR2))
-            .start(Priority::Priority3);
+    // We want the sensor readout to run with high (preemptive) priority
+    // This is also used with the Core 0 sd readback to preempt 20-30 ms blocks of file reads
+    // All other tasks spawned on Core 0 should be flexible in their timing
+    static HIGH_PRIORITY_EXECUTOR: StaticCell<InterruptExecutor<2>> = StaticCell::new();
+    let high_priority_spawner = HIGH_PRIORITY_EXECUTOR
+        .init(InterruptExecutor::new(peripherals.FROM_CPU_INTR2))
+        .start(Priority::Priority3);
 
-        // Start up sensor thread task
-    } else {
+    if GLOBAL_CONFIG.is_sd_readback == false {
+        // Start up sensor thread task with InterruptExecutor
+    } else if !GLOBAL_CONFIG.is_sd_recording {
+        // AllocRingBuffer is used so that this ram is only used if actually in readback mode (unlike ConstRingBuffer)
+        static READBACK_BUFFERS_CELL: StaticCell<
+            [Mutex<CriticalSectionRawMutex, AllocRingBuffer<SensorFrame>>; 2],
+        > = StaticCell::new();
+        let readback_buffers = READBACK_BUFFERS_CELL.init([
+            Mutex::new(AllocRingBuffer::new(READBACK_BATCH_SIZE)),
+            Mutex::new(AllocRingBuffer::new(READBACK_BATCH_SIZE)),
+        ]);
+        static ACTIVE_INDEX: Mutex<CriticalSectionRawMutex, usize> = Mutex::new(0);
+
+        // This core will have the SPI2 bus
+
         // Start up sd card reader
+        spawner.spawn(
+            sd_readback_task(
+                spi2,
+                cs2,
+                delay,
+                &SD_STATUS,
+                readback_buffers,
+                &ACTIVE_INDEX,
+            )
+            .unwrap(),
+        );
+
+        // Start up sd card uploader with with InterruptExecutor
+        high_priority_spawner.spawn(
+            sd_sensor_upload_task(&SD_STATUS, &RING, readback_buffers, &ACTIVE_INDEX).unwrap(),
+        );
     }
     if GLOBAL_CONFIG.is_gpio_connected {
         // Start up gpio thread task

@@ -229,6 +229,7 @@ impl SdController {
 
     // Adds up to num_frames SensorFrames to the input ringbuffer from a given file
     // Returns the next offset to read from or u32::MAX if at EOF (end of file)
+    // The beginning of file data is at starting_file_offset = 18
     pub fn read_sensorframes_from_file(
         &mut self,
         buffer: &mut AllocRingBuffer<SensorFrame>,
@@ -391,6 +392,44 @@ impl SdController {
         header[4..6].copy_from_slice(&(SAMPLE_HZ as u16).to_be_bytes());
 
         return header;
+    }
+
+    fn get_file_header(&mut self, name: &str) -> Result<[u8; 16], ()> {
+        let (result, volume, directory, file) = self.open_file_in_root(name, Mode::ReadOnly);
+
+        if result.is_err() {
+            self.close_whats_open(volume, directory, file);
+            return Err(());
+        }
+        let mut file = file.unwrap();
+
+        let mut file_header_buffer: [u8; 16] = [0u8; 16];
+        let result = file.read_exact(&mut file_header_buffer);
+
+        self.close_whats_open(volume, directory, Some(file));
+
+        if result.is_ok() {
+            Ok(file_header_buffer)
+        } else {
+            error!("Error reading the header of {name}");
+            Err(())
+        }
+    }
+
+    pub fn get_header_information(&mut self, name: &str) -> (bool, u16, u16) {
+        let header = self.get_file_header(name);
+        if header.is_err() {
+            return (false, 1, 1);
+        }
+        let header = header.unwrap();
+
+        let initials: [u8; 2] = header[0..2].try_into().unwrap();
+        let file_block_size = u16::from_be_bytes(header[2..4].try_into().unwrap());
+        let sample_hz = u16::from_be_bytes(header[4..6].try_into().unwrap());
+
+        let is_valid = initials == [78u8, 87u8] && file_block_size > 2 && sample_hz > 0;
+
+        (is_valid, file_block_size, sample_hz)
     }
 
     pub fn write(
