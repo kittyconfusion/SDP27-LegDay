@@ -84,6 +84,7 @@ async fn main(_spawner: Spawner) -> ! {
         peripherals.GPIO2,
         peripherals.GPIO3,
         peripherals.GPIO4,
+        peripherals.GPIO5, // Custom PCB D2 battery divider.
     );
     let mut reader = SensorReader::new(imus, pressure);
     let report = reader.initialize().await;

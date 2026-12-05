@@ -2,7 +2,7 @@
 //! record.rs initializes this reader once and publishes each acquired frame.
 //!
 //! record.rs passes the existing shared I2C0/I2C1 mutexes to ImuReader::new,
-//! constructs PressureReader from ADC1 and GPIO1..GPIO4, combines the readers,
+//! constructs PressureReader from ADC1, GPIO1..GPIO4 and battery GPIO5, combines the readers,
 //! awaits initialize(), reports each result, and calls read() on its schedule.
 //! Nothing in this module spawns a
 //! task or selects a recording rate. Do not initialize the old IMU controller
@@ -22,6 +22,7 @@
 #[cfg(not(feature = "esp32s3"))]
 compile_error!("This sensor pinout is for the Nano ESP32-S3, not the Feather ESP32-C6.");
 
+pub mod battery;
 pub mod config;
 pub mod frame;
 pub mod imu;
@@ -63,5 +64,9 @@ impl<'d> SensorReader<'d> {
             imus,
             pressure,
         }
+    }
+
+    pub fn read_battery_sample_mv(&mut self) -> u16 {
+        self.pressure.read_battery_sample_mv()
     }
 }

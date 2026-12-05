@@ -1,0 +1,54 @@
+What's been changed
+
+Changes have been taking place in two branches
+
+data-collection-commented
+This is where changes to record_app and general recording debugging have taken place. Tim's sensor hotfixes from yesterday plus the improved error handling code shown off are all here. No changes to main_app are here.
+
+main-improvements
+An old fork of data-collection-commented. record_app was largely copied, scrapped, and build off of to make a new main_app. All changes here should be within main_app. The idea was to get main_app in a suitable place for everyone to write their own code off of. 
+
+Main goals of the main-improvements branch: 
+1. Move main thread loops out of main.rs 
+2. Stub or write out all expected thread instantiations within main_app
+3. Figure out different operating modes and how to switch between them (recording, readback, live sensor collection with/without networking, classification, etc) in order to not have a dozen similar _app's laying around the codebase.
+4. Create a way for these tasks to talk to each other
+
+Additional goal features partly/implemented:
+5. Rework gpio 
+6. Reimplement recording functionality (feature parity with record_app) from within main_app's new thread model -> Scope has grown to get readback working with sd code sharing
+7. Reimplement live sensor collection with record.rs hotfixes and an updated sensor thread
+
+
+Status on each goal:
+1. Main thread loops now live within their own folder main_app/tasks
+
+2. Where everything will be instantiated within main() has been annotated, but classification, networking, and sensors need to be stubbed with essentially empty thread loops within main_app/tasks
+
+3. At the beginning of main.rs there is a const GLOBAL_CONFIG struct that stores a list of what features (networking, live sensor readback, etc) are currently enabled for the run. This struct is defined in main_app/tasks/shared_status.rs. A number of presets have been defined with flexibility in mind. 
+
+4. Relevant data is within main_app/tasks/shared_status.rs. The idea is for every thread to have a struct or enum that can report its current status (or ask another thread to start something up), largely for the purpose of the gpio thread providing all status, debug stats, or error info to the user on a screen. In theory, this could be done by using embassy_sync::signal::Signal but most threads do not need to be perfectly synced and having every thread just poll the relevant struct/enums works just the same. Signals may be useful in general, and especially when making lower power modes work, but I do not currently program with them.
+
+5. Scraps of code at the moment. I envision a decently detailed gpio interface: a few lights, a screen (oled or eink), scroll knob, and a button or two. This could be a lot of work.
+
+In my vision, for example, if we are in readback mode, then prerecorded sensor data will be read off of the sd card and piped in at the same speed to the classifier/network as if we were reading live from the sensors. To setup this mode, a list of file names and playback lengths could be scrolled through and a button could be pressed to select the one we wish to play. Upon playback, either a currently playing screen or a screen with something else (sd card errors [with eventual error timeouts], classifier errors, classifier's current outputs, network connection status, etc) could be show, which then switches back to the file selection screen when over.
+
+6/7. Readback and recording functionality are currently having their main thread loops written. Actually making them work (turn on when wanted) will require some gpio help. They both share a lot of the same sd card code within sd_controller.rs, which is largely in a usable state. Need initialization and speed increases from record.rs branch implemented in main_app.
+
+What needs to be done (assignable tasks for everyone):
+1. Merge improvements to sensor backend code
+2. Fix quaternions
+3. Implement a sensor thread main loop - can largely reuse from record_app
+4. Clean up redundant constants at the top of main.rs
+5. Create a stub for the network thread. Maybe make a function / standard way (possibly using embassy_sync::channel) to pass data into the thread (to eventually send over a network). Could for now print to the serial bus with pretty colors.
+6. Create a stub for classification thread
+7. Sketch out and choose inputs / outputs for gpio
+8. Plan out what and how gpio will share data with all other threads
+9. Implement gpio anything
+10. Finish work on recording feature parity
+11. Finish work on readback functionality
+12. Plan out new PCB pinout diagram (goes with gpio planning)
+13. Measure current sram usage / budget with different modes
+14. 3d printed case?
+15. Plan out how the ULP core could be used
+16. Any sort of visualization scheme (how to do without networking, classification, or data)?

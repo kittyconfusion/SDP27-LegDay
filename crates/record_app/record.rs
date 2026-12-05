@@ -11,8 +11,10 @@ use bin::gpio_controller::{Status, gpio_loop};
 use bin::sd_controller::SdController;
 use bin::sensors::{
     ImuReader, PressureReader, SensorReader,
-    config::{AcquisitionMode, I2C_BUS_KHZ, SAMPLE_HZ},
+    battery::{BATT_CAL_K_PPM, BatteryMonitor, BatteryStatus},
+    config::{AcquisitionMode, BusId, DISPLAY_BUS, I2C_BUS_KHZ, SAMPLE_HZ},
     frame::{self, SensorFrame},
+    imu::SharedI2c,
 };
 use legday_core::fused::{FusedFrame, FusedWindowBuffer};
 
@@ -85,6 +87,14 @@ pub async fn latest_sensor_frame() -> Option<SensorFrame> {
     *LATEST_SENSOR_FRAME.lock().await
 }
 
+static LATEST_BATTERY_STATUS: Mutex<CriticalSectionRawMutex, Option<BatteryStatus>> =
+    Mutex::new(None);
+
+/// Reuse this snapshot for future Wi-Fi/e-ink consumers without touching ADC1.
+pub async fn latest_battery_status() -> Option<BatteryStatus> {
+    *LATEST_BATTERY_STATUS.lock().await
+}
+
 // Separate from the SD queue: retain the latest 225 frames even when not recording.
 // Static storage avoids putting the ~27 kB window on a task's stack or heap.
 static SENSOR_HISTORY: Mutex<CriticalSectionRawMutex, FusedWindowBuffer<HISTORY_FRAMES>> =
@@ -149,20 +159,26 @@ async fn main(spawner: Spawner) -> ! {
     esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
 
     // ======================= GPIO PINS =======================================
-    // SPI
+    // Reversed J8: actual CS is on PCB pad 4, SI on 5, SO on 6.
+    // Tim's installed jumper connects D12/GPIO47 to actual CLK and DAT1.
+    // Experimental wiring: DAT1 receives clock, DAT2 remains grounded.
+    // Firmware cannot isolate either shared net; see custom-pcb-bringup.md.
     let sclk = peripherals.GPIO47;
-    let miso = peripherals.GPIO38;
+    let miso = peripherals.GPIO18;
     let mosi = peripherals.GPIO21;
-    let cs = peripherals.GPIO18;
-    // I2C 0
+    let cs = peripherals.GPIO38;
+    info!("SD rework pins: CLK D12/GPIO47 jumper, MISO D9/GPIO18, MOSI D10/GPIO21, CS D11/GPIO38");
+    warn!("SD bench wiring: CLK also feeds DAT1; DAT2 is grounded. Reliability is unverified.");
+    // PCB J6 / I2C_1 (firmware I2C0): A4/A5.
     let sda0 = peripherals.GPIO11;
     let scl0 = peripherals.GPIO12;
-    // I2C 1
+    // PCB J7 + J11 / I2C_2 (firmware I2C1): A6/A7, including the display.
     let sda1 = peripherals.GPIO13;
     let scl1 = peripherals.GPIO14;
 
-    let recording_light = peripherals.GPIO48;
-    let recording_switch = peripherals.GPIO7;
+    let recording_light = peripherals.GPIO48; // D13, also available on J10.
+    let recording_switch = peripherals.GPIO17; // D8 on J10; active HIGH.
+    // D2/GPIO5 is analog only. D3..D7 remain reserved for optional IMU SPI.
 
     // ======================= THREAD SETUP ====================================
     // Core 0 needs to setup both I2C busses
@@ -182,7 +198,8 @@ async fn main(spawner: Spawner) -> ! {
             let spi = Spi::new(
                 peripherals.SPI2, // SPI 0 and 1 are for Flash and PSRAM
                 spi::master::Config::default()
-                    .with_frequency(Rate::from_khz(1000))
+                    // SdController raises this to 1 MHz after initialization.
+                    .with_frequency(Rate::from_khz(400))
                     .with_mode(spi::Mode::_0),
             )
             .unwrap()
@@ -231,8 +248,8 @@ async fn main(spawner: Spawner) -> ! {
     .into_async();
 
     // These are currently only used by 1 thread but it should be trivial to share usage
-    let shared_i2c0 = I2C0_BUS.init(Mutex::new(i2c0));
-    let shared_i2c1 = I2C1_BUS.init(Mutex::new(i2c1));
+    let shared_i2c0: &'static SharedI2c = I2C0_BUS.init(Mutex::new(i2c0));
+    let shared_i2c1: &'static SharedI2c = I2C1_BUS.init(Mutex::new(i2c1));
 
     let pressure = PressureReader::new(
         peripherals.ADC1,
@@ -240,6 +257,7 @@ async fn main(spawner: Spawner) -> ! {
         peripherals.GPIO2,
         peripherals.GPIO3,
         peripherals.GPIO4,
+        peripherals.GPIO5, // D2: R24/R25 battery divider, NOT a digital output.
     );
     spawner.spawn(sensor_recorder(shared_i2c0, shared_i2c1, pressure).unwrap());
     info!("Sensor recorder initialized on Core 0");
@@ -256,11 +274,19 @@ async fn main(spawner: Spawner) -> ! {
     }
     info!("Found one!");
 
-    let rec_switch = Input::new(recording_switch, InputConfig::default().with_pull(Pull::Up));
+    // An absent auxiliary switch must leave recording OFF, not start a session.
+    let rec_switch = Input::new(
+        recording_switch,
+        InputConfig::default().with_pull(Pull::Down),
+    );
     let rec_light = Output::new(recording_light, Level::Low, OutputConfig::default());
 
     // Know that file naming has been initialized. Start the gpio task now that display can be initialized
-    spawner.spawn(gpio_loop(&RECORD_STATUS, rec_switch, rec_light, shared_i2c0).unwrap());
+    let display_bus = match DISPLAY_BUS {
+        BusId::I2c0 => shared_i2c0,
+        BusId::I2c1 => shared_i2c1,
+    };
+    spawner.spawn(gpio_loop(&RECORD_STATUS, rec_switch, rec_light, display_bus).unwrap());
     info!("Started the periodic gpio update task on Core 0");
 
     info!("Core 0 fully initialized");
@@ -352,6 +378,7 @@ async fn sensor_recorder(
     let mut polls = 0u32;
     let mut fresh_counts = [0u32; 4];
     let mut overruns = 0u32;
+    let mut battery_monitor = BatteryMonitor::new();
 
     loop {
         // Determine if GPIO has requested a start of stop to data collection
@@ -374,6 +401,32 @@ async fn sensor_recorder(
             }
         }
         last_status = current_status;
+
+        // Spread a low-rate oversampling batch over acquisition polls. ADC1 still
+        // has one owner; pressure values and recorded sensor-frame bytes are unchanged.
+        let now = Instant::now().as_micros();
+        if battery_monitor.sample_due(now) {
+            let sense_mv = sensors.read_battery_sample_mv();
+            let read_us = Instant::now().as_micros() - now;
+            if let Some(status) = battery_monitor.push_sample(now, sense_mv) {
+                *LATEST_BATTERY_STATUS.lock().await = Some(status);
+                info!(
+                    "Battery D2/GPIO5: ~{}%, {} mV filtered (instant {} mV; pre-K {} mV; sense {} mV; K {} ppm; last ADC step {} us; charging unknown)",
+                    status.estimated_percent,
+                    status.filtered_mv,
+                    status.reading.battery_mv,
+                    status.reading.uncalibrated_mv,
+                    status.reading.sense_mv,
+                    BATT_CAL_K_PPM,
+                    read_us
+                );
+                if status.low_voltage_confirmed {
+                    warn!(
+                        "LOW BATTERY: sustained low filtered voltage; advisory only, automatic shutdown disabled"
+                    );
+                }
+            }
+        }
 
         // Always acquire for live consumers; the switch only gates SD buffering.
         // The reader overlaps the two bus transfers, while the existing GPIO

@@ -3,9 +3,18 @@ use embedded_sdmmc::{Mode, SdCard, TimeSource, Timestamp, VolumeIdx, VolumeManag
 // Used to control fancy iterative loop
 use core::ops::ControlFlow;
 use core::str;
+use embedded_hal::spi::SpiBus;
 use embedded_hal_bus::spi::ExclusiveDevice;
 use esp_hal::gpio::Output;
-use esp_hal::{Async, delay::Delay, spi::master::Spi};
+use esp_hal::{
+    Async,
+    delay::Delay,
+    spi::{
+        Mode as SpiMode,
+        master::{Config, Spi},
+    },
+    time::Rate,
+};
 use log::{error, info, warn};
 
 // All functions run synchronously
@@ -28,17 +37,32 @@ pub struct SdController {
 // momentarily disconnected and we need it to not explode the entire program
 // TODO: Implement basic recovery for disconnects and other anomalies
 impl SdController {
-    pub fn new(spi: Spi<'static, Async>, cs: Output<'static>, delay: Delay) -> Self {
+    pub fn new(mut spi: Spi<'static, Async>, mut cs: Output<'static>, delay: Delay) -> Self {
+        // embedded-sdmmc leaves the power-up clocks to its caller. Keep CS HIGH
+        // and MOSI HIGH for at least 74 clocks before the first command.
+        spi.apply_config(
+            &Config::default()
+                .with_frequency(Rate::from_khz(400))
+                .with_mode(SpiMode::_0),
+        )
+        .expect("SD initialization SPI config failed");
+        cs.set_high();
+        delay.delay_millis(500);
+        SpiBus::write(&mut spi, &[0xff; 16]).expect("SD startup clocks failed");
+        SpiBus::flush(&mut spi).expect("SD startup clock flush failed");
+        info!("SD SPI initialization: 400 kHz, 128 startup clocks with CS HIGH");
         let device =
             ExclusiveDevice::new(spi, cs, delay).expect("SD exclusive device init failed :(");
         let sdcard = SdCard::new(device, delay);
         let time_source = DummyTimeSource;
         let volume_manager = VolumeManager::new_with_limits(sdcard, time_source, 0);
+        let controller = Self { volume_manager };
 
         // Run a boot check to log and see if we can open up an SD card
         {
-            let volume = match volume_manager.open_volume(VolumeIdx(0)) {
+            let volume = match controller.volume_manager.open_volume(VolumeIdx(0)) {
                 Ok(vol) => {
+                    controller.set_transfer_clock();
                     log::info!("SD Card Partition 0 is readable at boot");
                     Some(vol)
                 }
@@ -49,10 +73,28 @@ impl SdController {
             };
             // Close the open partition (if it opened in the first place)
             if let Some(vol) = volume {
-                let _ = volume_manager.close_volume(vol.to_raw_volume());
+                let _ = controller.volume_manager.close_volume(vol.to_raw_volume());
             }
         }
-        Self { volume_manager }
+        controller
+    }
+
+    // Only increase the clock after card initialization has succeeded. Also
+    // called when a later startup retry succeeds after the boot check failed.
+    fn set_transfer_clock(&self) {
+        self.volume_manager.device(|card| {
+            card.spi(|device| {
+                device
+                    .bus_mut()
+                    .apply_config(
+                        &Config::default()
+                            .with_frequency(Rate::from_khz(1000))
+                            .with_mode(SpiMode::_0),
+                    )
+                    .expect("SD transfer SPI config failed");
+            });
+        });
+        info!("SD SPI ready: transfer clock 1 MHz");
     }
 
     // Finds the highest existing file number in the root
@@ -72,6 +114,7 @@ impl SdController {
         }
 
         let volume = volume.unwrap();
+        self.set_transfer_clock();
 
         let dir = match volume.open_root_dir() {
             Ok(direc) => Some(direc),

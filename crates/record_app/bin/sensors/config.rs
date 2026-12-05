@@ -1,5 +1,6 @@
-//! Sensor assignments from pinoutplan.png. Numbers below are ESP32 GPIOs,
+//! Custom PCB sensor assignments. Numbers below are ESP32 GPIOs,
 //! not Arduino D-pin numbers. The caller retains ownership of bus setup.
+//! PCB I2C_1 = firmware I2C0; PCB I2C_2 / I2C_2B = firmware I2C1.
 
 pub const IMU_COUNT: usize = 4;
 pub const PRESSURE_COUNT: usize = 4;
@@ -14,6 +15,9 @@ pub enum BusId {
     I2c0,
     I2c1,
 }
+
+/// J11 / I2C_2B shares the second bus with the prosthetic IMUs.
+pub const DISPLAY_BUS: BusId = BusId::I2c1;
 
 /// Slots never move when the training reference is removed. Slot 1 is the
 /// fourth physical IMU (bottom-left in the diagram), despite its array index.
