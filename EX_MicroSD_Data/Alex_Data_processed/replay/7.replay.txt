@@ -1,0 +1,12 @@
+PIPELINE CHECK ONLY: synthetic demo weights; no ground-truth accuracy computed.
+Input: /Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/replay/7.Q6B
+Frames: 3448; fresh per IMU: [3439, 3302, 3441, 803]; orientation-source frames: 0
+Pressure: excluded at classifier ingestion; source file unchanged
+Window: 225 raw frames -> 40 channels x 75 steps
+Windows: inferred=15, skipped_timing=0, trailing_frames=73
+Synthetic-model top output WALK: 3 windows
+Synthetic-model top output RUN: 0 windows
+Synthetic-model top output STAIRS: 0 windows
+Synthetic-model top output SIT: 0 windows
+Synthetic-model top output STAND: 0 windows
+Synthetic-model top output TRANS: 12 windows

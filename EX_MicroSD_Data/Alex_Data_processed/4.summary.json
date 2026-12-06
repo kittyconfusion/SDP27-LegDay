@@ -1,0 +1,172 @@
+{
+  "input": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data/4.LEG",
+  "input_sha256": "3595a10af1a3cdd49b37a4d8d92364dc3c15bfae68a7d189a3512ec9e3cd93dd",
+  "csv": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/4.csv",
+  "summary": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/Alex_Data_processed/4.summary.json",
+  "block_bytes": 8192,
+  "blocks": 60,
+  "frame_bytes": 120,
+  "frames": 4037,
+  "first_timestamp_us": 43541701,
+  "last_timestamp_us": 63592939,
+  "duration_s": 20.051238,
+  "frame_rate_hz": 201.28432967580355,
+  "first_sequence": 9577,
+  "last_sequence": 14089,
+  "missing_frame_sequence_numbers": 476,
+  "duplicate_sequences": 0,
+  "backward_sequence_jumps": 0,
+  "sequence_wraps": 0,
+  "nonincreasing_timestamps": 0,
+  "frame_intervals_us": {
+    "min": 4328,
+    "mean": 4968.096630327056,
+    "median": 4444.0,
+    "p95": 4464,
+    "max": 306704,
+    "above_5000_us": 7
+  },
+  "all_four_imus_fresh_frames": 0,
+  "fresh_frames_per_imu": [
+    4030,
+    0,
+    0,
+    0
+  ],
+  "valid_pressure_frames_per_channel": [
+    4037,
+    4037,
+    4037,
+    4037
+  ],
+  "available_quaternion_frames_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "nonzero_available_quaternion_frames_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "quaternion_norm_failures_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "imu_axis_rail_hits_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "pressure_adc_4095_counts": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "orientation_sources": {
+    "unavailable": 4037
+  },
+  "imu_masks": {
+    "0x00": 7,
+    "0x01": 4030
+  },
+  "pressure_masks": {
+    "0x0F": 4037
+  },
+  "status_flags": {
+    "0x1A00": 4037
+  },
+  "range_settings": [
+    {
+      "flags_hex": "0x1A00",
+      "ranges_recorded": true,
+      "accel_range_g": 8,
+      "gyro_range_dps": 1000
+    }
+  ],
+  "channel_raw_ranges": {
+    "imu0_ax": {
+      "count": 4030,
+      "min": -7921,
+      "max": 5734,
+      "zero_count": 2
+    },
+    "imu0_ay": {
+      "count": 4030,
+      "min": -28313,
+      "max": 1053,
+      "zero_count": 0
+    },
+    "imu0_az": {
+      "count": 4030,
+      "min": -4935,
+      "max": 13999,
+      "zero_count": 0
+    },
+    "imu0_gx": {
+      "count": 4030,
+      "min": -7385,
+      "max": 7129,
+      "zero_count": 0
+    },
+    "imu0_gy": {
+      "count": 4030,
+      "min": -7656,
+      "max": 7390,
+      "zero_count": 1
+    },
+    "imu0_gz": {
+      "count": 4030,
+      "min": -2770,
+      "max": 3731,
+      "zero_count": 0
+    },
+    "pressure0_adc": {
+      "count": 4037,
+      "min": 1885,
+      "max": 1975,
+      "zero_count": 0
+    },
+    "pressure1_adc": {
+      "count": 4037,
+      "min": 1883,
+      "max": 1999,
+      "zero_count": 0
+    },
+    "pressure2_adc": {
+      "count": 4037,
+      "min": 1912,
+      "max": 1965,
+      "zero_count": 0
+    },
+    "pressure3_adc": {
+      "count": 4037,
+      "min": 1909,
+      "max": 1973,
+      "zero_count": 0
+    }
+  },
+  "warnings": [
+    "No available quaternions: check flashed firmware and sensor-fusion feature.",
+    "4037 frames do not contain four fresh IMU slots.",
+    "IMU slot 1 is never marked fresh in this recording.",
+    "IMU slot 2 is never marked fresh in this recording.",
+    "IMU slot 3 is never marked fresh in this recording.",
+    "Recorded sequence discontinuities exist; inspect the per-row sequence_delta.",
+    "7 frame-start intervals exceed 5000 us; maximum 306704 us."
+  ],
+  "notes": [
+    "CSV payload fields preserve original integers, including unavailable-slot zeros.",
+    "Channel ranges exclude readings whose corresponding validity/source flags are unavailable.",
+    "Frame-start intervals are not I2C acquisition duration or physical sample synchronization.",
+    "Contiguous frame sequence numbers do not prove that polling captured every hardware sample.",
+    "Pressure validity means ADC channels were read, not that sensors were connected or calibrated.",
+    "Zero quaternion xyz can represent identity only when its availability flags are set."
+  ]
+}

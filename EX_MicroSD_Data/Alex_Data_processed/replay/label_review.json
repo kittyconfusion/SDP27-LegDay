@@ -1,0 +1,155 @@
+{
+  "label_source": "/Users/timhoefler/Downloads/Data description 12_1_2026 - Sheet1.csv",
+  "label_source_sha256": "24e3432e5695f61814b690069723daf33bd56cb0080a6800edd9806f65766778",
+  "source_copy": "EX_MicroSD_Data/Alex_Data/Data description 12_1_2026 - Sheet1.csv",
+  "unique_file_keys": true,
+  "distance_and_speed_arithmetic_consistent": true,
+  "sensor_availability_alone_separates_all_file_labels": true,
+  "ground_truth_scope": "file-level reported gait labels; transition boundaries and independent confirmation not supplied",
+  "rows": [
+    {
+      "file": "1.LEG",
+      "label": "Walk",
+      "csv_time_s": 18.2,
+      "recorded_time_s": 18.175863,
+      "time_difference_s": -0.02413699999999963,
+      "reported_speed_m_s": 1.549450549,
+      "frames": 4091,
+      "fresh_percent_by_imu": [
+        99.4377902713273,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "slot2_presence_shortcut_label": "Walk",
+      "inferred_windows": 18,
+      "skipped_timing_windows": 0
+    },
+    {
+      "file": "2.LEG",
+      "label": "Walk",
+      "csv_time_s": 18.08,
+      "recorded_time_s": 18.029214,
+      "time_difference_s": -0.050785999999998666,
+      "reported_speed_m_s": 1.559734513,
+      "frames": 4058,
+      "fresh_percent_by_imu": [
+        99.33464760965992,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "slot2_presence_shortcut_label": "Walk",
+      "inferred_windows": 18,
+      "skipped_timing_windows": 0
+    },
+    {
+      "file": "3.LEG",
+      "label": "Walk",
+      "csv_time_s": 18.9,
+      "recorded_time_s": 18.943019,
+      "time_difference_s": 0.04301900000000103,
+      "reported_speed_m_s": 1.492063492,
+      "frames": 4216,
+      "fresh_percent_by_imu": [
+        99.3358633776091,
+        4.24573055028463,
+        0.0,
+        0.0
+      ],
+      "slot2_presence_shortcut_label": "Walk",
+      "inferred_windows": 17,
+      "skipped_timing_windows": 1
+    },
+    {
+      "file": "4.LEG",
+      "label": "Walk",
+      "csv_time_s": 19.0,
+      "recorded_time_s": 20.051238,
+      "time_difference_s": 1.0512380000000014,
+      "reported_speed_m_s": 1.484210526,
+      "frames": 4037,
+      "fresh_percent_by_imu": [
+        99.82660391379737,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "slot2_presence_shortcut_label": "Walk",
+      "inferred_windows": 12,
+      "skipped_timing_windows": 5
+    },
+    {
+      "file": "5.LEG",
+      "label": "Walk",
+      "csv_time_s": 19.41,
+      "recorded_time_s": 19.46022,
+      "time_difference_s": 0.05021999999999949,
+      "reported_speed_m_s": 1.452859351,
+      "frames": 4380,
+      "fresh_percent_by_imu": [
+        99.77168949771689,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "slot2_presence_shortcut_label": "Walk",
+      "inferred_windows": 19,
+      "skipped_timing_windows": 0
+    },
+    {
+      "file": "6.LEG",
+      "label": "Speed Walk",
+      "csv_time_s": 15.46,
+      "recorded_time_s": 15.4962,
+      "time_difference_s": 0.03619999999999912,
+      "reported_speed_m_s": 1.824062096,
+      "frames": 3427,
+      "fresh_percent_by_imu": [
+        99.94163991829589,
+        98.57017799824919,
+        99.88327983659177,
+        80.68281295593813
+      ],
+      "slot2_presence_shortcut_label": "Speed Walk",
+      "inferred_windows": 13,
+      "skipped_timing_windows": 2
+    },
+    {
+      "file": "7.LEG",
+      "label": "Speed Walk",
+      "csv_time_s": 15.38,
+      "recorded_time_s": 15.318351,
+      "time_difference_s": -0.06164900000000095,
+      "reported_speed_m_s": 1.833550065,
+      "frames": 3448,
+      "fresh_percent_by_imu": [
+        99.73897911832947,
+        95.76566125290023,
+        99.79698375870069,
+        23.288863109048723
+      ],
+      "slot2_presence_shortcut_label": "Speed Walk",
+      "inferred_windows": 15,
+      "skipped_timing_windows": 0
+    },
+    {
+      "file": "8.LEG",
+      "label": "Speed Walk",
+      "csv_time_s": 14.82,
+      "recorded_time_s": 14.72402,
+      "time_difference_s": -0.09598000000000084,
+      "reported_speed_m_s": 1.902834008,
+      "frames": 3170,
+      "fresh_percent_by_imu": [
+        99.96845425867508,
+        97.47634069400631,
+        99.81072555205047,
+        15.362776025236593
+      ],
+      "slot2_presence_shortcut_label": "Speed Walk",
+      "inferred_windows": 10,
+      "skipped_timing_windows": 4
+    }
+  ]
+}

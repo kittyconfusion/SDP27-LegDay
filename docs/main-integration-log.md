@@ -168,3 +168,48 @@ Do not continue editing the old `/private/tmp/SDP27-LegDay-main-integration`
 path. The source patch is unchanged by the move; only this log was updated.
 All 19 files remain staged for review/commit. No commit, push, flash, or further
 runtime integration was performed during the move.
+
+## P2a - board-profile definitions for review, 2026-12-05
+
+P1 was committed and pushed by Tim as
+`659c64d89269fa7a1f486e6c4157da0a07450d64`. GitHub's branch reference was
+checked directly and matched the local commit before starting this step.
+
+This step defines the wiring separately from operating modes, without choosing
+or activating a profile. It is intentionally a definition/review checkpoint
+before changing startup's peripheral ownership.
+
+| File | Change |
+| --- | --- |
+| `crates/main_app/bin/board.rs` | New `BoardProfile`, SD-pin and switch definitions, with `PROTOBOARD` and `CUSTOM_PCB_REWORKED` constants. GPIOs, switch pulls/active levels, display bus, battery-sense availability, and shared sensor pins are explicit. |
+| `crates/main_app/bin.rs` | Declare the module so the compiler checks it. |
+| `docs/main-integration-log.md` | Record this scope, validation, and remaining work. |
+
+The protoboard values follow the recorder at `35c958d`; the custom values follow
+Tim's pushed custom-board recorder at `4834bae`. The common I2C and pressure
+GPIOs reference the existing sensor configuration instead of introducing a
+second independent set of constants. No sensor-backend files were edited.
+
+The legacy protoboard switch is recorded as GPIO7, pull-up, HIGH-to-record,
+matching its actual code. This does not silently redesign its UI or establish
+that an unplugged switch stays OFF. Confirm the team's physical switch and its
+desired behavior before wiring that profile into the new task controller. The
+custom-board switch remains GPIO17/D8, pull-down, HIGH-to-record.
+
+The custom profile explicitly means the reworked SD assembly (CLK47, MISO18,
+MOSI21, CS38). A correctly oriented replacement breakout needs another verified
+mapping. Battery GPIO5 is only described; no ADC initialization is added here.
+
+Validation: the S3 release build of `sdp27-leg-day` passed. It has 109 warnings,
+including the five unused profile/type definitions because no profile has been
+selected yet. The actual `main.rs`, GPIO task, SD helpers, sensor files, portable
+algorithms, manifests, and lockfile are unchanged in P2a. No new tests were added
+for these constants; runtime/hardware validation would be misleading before the
+profiles are connected to startup. No commit, push, or flash was performed.
+
+Next review: read `board.rs` and confirm its two wiring tables. The next patch
+can add explicit profile selection and use it during startup. That patch must
+resolve the unassigned power/network/classifier LEDs, avoid the draft GPIO30
+output, and keep GPIO17 as an input on the custom board. Existing startup has
+not been made safe to flash on the custom PCB by this definition-only step.
+Recording parity, classifier activation, and tasks #1/#3/#16 remain separate.
