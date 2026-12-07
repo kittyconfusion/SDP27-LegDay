@@ -22,6 +22,8 @@
 #[cfg(not(feature = "esp32s3"))]
 compile_error!("This sensor pinout is for the Nano ESP32-S3, not the Feather ESP32-C6.");
 
+#[cfg(feature = "board-custom-pcb")]
+pub mod battery;
 pub mod config;
 pub mod frame;
 pub mod imu;
@@ -32,16 +34,16 @@ use embassy_time::Instant;
 use esp_hal::i2c::master::Error;
 
 pub use imu::ImuReader;
-pub use pressure::PressureReader;
+pub use pressure::{PressureReader, SharedAdc};
 pub use sample::{ImuInitialization, SensorSample};
 
 pub struct SensorReader<'d> {
     imus: ImuReader,
-    pressure: PressureReader<'d>,
+    pressure: &'d SharedAdc<'d>,
 }
 
 impl<'d> SensorReader<'d> {
-    pub fn new(imus: ImuReader, pressure: PressureReader<'d>) -> Self {
+    pub fn new(imus: ImuReader, pressure: &'d SharedAdc<'d>) -> Self {
         Self { imus, pressure }
     }
 
@@ -56,7 +58,7 @@ impl<'d> SensorReader<'d> {
     pub async fn read(&mut self) -> SensorSample<Error> {
         let read_started_us = Instant::now().as_micros();
         let imus = self.imus.read().await;
-        let pressure = self.pressure.read();
+        let pressure = self.pressure.lock().await.read();
         SensorSample {
             read_started_us,
             read_completed_us: Instant::now().as_micros(),

@@ -8,6 +8,10 @@ Old 40-byte recordings do not use this format and must not be passed here.
 
 import argparse
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from leg_header import HEADER_BYTES, parse_header
 
 SECTOR_BYTES = 512
 MAX_BLOCK_BYTES = 65536
@@ -34,9 +38,11 @@ def detect_block_bytes(data: bytes) -> int:
     """Find the recorder's block size (its BUFFER_SIZE) from the file itself.
 
     Every sector-multiple size is tried against all block lengths and padding;
-    exactly one must fit. Replace this with a read of the file header once the
-    recorder writes its block size there.
+    exactly one must fit. This search is used for headerless recordings.
     """
+    header = parse_header(data[:HEADER_BYTES])
+    if header:
+        return header[0]
     fits = []
     for candidate in range(SECTOR_BYTES, min(len(data), MAX_BLOCK_BYTES) + 1, SECTOR_BYTES):
         try:
@@ -51,6 +57,9 @@ def detect_block_bytes(data: bytes) -> int:
 
 
 def unpack(data: bytes) -> bytes:
+    header = parse_header(data[:HEADER_BYTES])
+    if header:
+        return unpack_blocks(data[HEADER_BYTES:], header[0])
     return unpack_blocks(data, detect_block_bytes(data))
 
 

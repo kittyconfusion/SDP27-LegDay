@@ -23,6 +23,15 @@ class UnpackTests(unittest.TestCase):
         data = self.block(frames, 12288) + self.block(last, 12288)
         self.assertEqual(unpack(data), frames + last)
 
+    def test_nw_extraction_uses_declared_block_size(self):
+        header = b"NW" + (1000).to_bytes(2, "big") + (225).to_bytes(2, "big") + bytes(10)
+        payload = bytes(range(120))
+        self.assertEqual(unpack(header + self.block(payload, 1000)), payload)
+        with self.assertRaises(ValueError):
+            unpack(header[:8])
+        with self.assertRaises(ValueError):
+            unpack(header + self.block(payload, 1000)[:-1])
+
     def test_rejects_truncation_misalignment_and_wrong_padding(self):
         for data in [bytes(1), self.block(bytes(40)), self.block(bytes(120))[:-1] + b"x"]:
             with self.subTest(length=len(data)), self.assertRaises(ValueError):

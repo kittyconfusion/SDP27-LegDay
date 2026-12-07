@@ -17,6 +17,11 @@ required-features = ["esp32c6"]
 
 [features]
 default = ["esp32s3"]
+recording = ["dep:legday-fusion"]
+# With neither option, keep the team's protoboard wiring. The custom PCB's
+# normal SD mounting faces right; add sd-left-facing for Tim's jumper rework.
+board-custom-pcb = []
+sd-left-facing = []
 esp32s3 = [
     "esp-backtrace/esp32s3",
     "esp-hal/esp32s3",
@@ -40,6 +45,7 @@ esp32c6 = [
 opt-level = 3
 
 [dependencies]
+legday-fusion = { path = "../legday-fusion", optional = true }
 legday-core = { path = "../legday-core" }
 
 ssd1306 = { version = "0.10.0", default-features = false, features = ["async"] }

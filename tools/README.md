@@ -12,9 +12,18 @@ counts and signed Q30 quaternion x/y/z components are preserved as decimal
 integers. No resampling, filtering, unit conversion or quaternion-w reconstruction
 is performed. The binary input is never modified.
 
-The decoder validates all SD block headers, frame alignment and zero padding,
-and auto-detects sector-multiple block sizes, including both the old 8192-byte
-and current 12288-byte staging blocks. For an unusual block size, specify it:
+The main application recorder writes a 16-byte file header. Bytes 0–1 contain
+ASCII `NW`, bytes 2–3 give the physical block size, and bytes 4–5 give the
+nominal sampling rate in Hz. Both integers are big endian. Bytes 6–15 are
+reserved and currently zero. The first block begins at offset 16 and its first
+120-byte frame begins at offset 18. Each block starts with a big-endian length
+that includes its own two bytes, followed by whole frames and zero padding.
+Even the final block occupies the full declared size on disk.
+
+Both this decoder and `Scripts/unpack_leg.py` use the declared block size.
+The JSON reports `nominal_sample_hz` separately from the observed `frame_rate_hz`.
+For headerless files, the tools infer sector-multiple block sizes from lengths
+and zero padding. For a legacy file with an unusual block size, specify it:
 
 ```sh
 python3 tools/decode_leg.py capture.LEG --block-bytes 12288 -o capture-raw.csv
@@ -22,7 +31,7 @@ python3 tools/decode_leg.py capture.LEG --block-bytes 12288 -o capture-raw.csv
 
 Existing derived files are protected. Use `--force` to replace them. Truncated or
 structurally invalid files produce an error rather than a silently shortened
-CSV. This decoder supports the current 120-byte frame format only. The format
+CSV. This decoder supports the current 120-byte frame format only. The legacy headerless format
 has no magic/version marker, so structural checks cannot conclusively distinguish
 every possible older format; do not use it for the old 40-byte recordings.
 

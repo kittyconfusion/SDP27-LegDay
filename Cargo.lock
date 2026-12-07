@@ -2184,6 +2184,7 @@ dependencies = [
  "ht16k33-async",
  "itoa",
  "legday-core",
+ "legday-fusion",
  "log",
  "ringbuffer",
  "smoltcp 0.14.0",

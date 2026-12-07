@@ -7,6 +7,7 @@ pub mod imu_controller;
 
 pub mod lib_recording;
 pub mod recording;
+pub mod leg_file;
 
 pub mod clock;
 pub mod fused;

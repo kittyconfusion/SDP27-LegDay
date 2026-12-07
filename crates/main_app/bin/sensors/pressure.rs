@@ -2,7 +2,10 @@
 //! Counts are not Newtons or calibrated voltage. A floating/disconnected ADC
 //! input cannot be distinguished from a connected sensor by this reader.
 
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
 use embassy_time::Instant;
+#[cfg(feature = "board-custom-pcb")]
+use esp_hal::{analog::adc::AdcCalCurve, peripherals::GPIO5};
 use esp_hal::{
     Blocking,
     analog::adc::{Adc, AdcConfig, AdcPin, Attenuation},
@@ -11,23 +14,29 @@ use esp_hal::{
 
 use super::{config::PRESSURE_COUNT, sample::Timed};
 
+pub type SharedAdc<'d> = Mutex<CriticalSectionRawMutex, PressureReader<'d>>;
+
 pub struct PressureReader<'d> {
     adc: Adc<'d, ADC1<'d>, Blocking>,
     a0: AdcPin<GPIO1<'d>, ADC1<'d>>,
     a1: AdcPin<GPIO2<'d>, ADC1<'d>>,
     a2: AdcPin<GPIO3<'d>, ADC1<'d>>,
     a3: AdcPin<GPIO4<'d>, ADC1<'d>>,
+    #[cfg(feature = "board-custom-pcb")]
+    battery: AdcPin<GPIO5<'d>, ADC1<'d>, AdcCalCurve<ADC1<'d>>>,
 }
 
 impl<'d> PressureReader<'d> {
     /// Takes only ADC1 and A0..A3; it never initializes the chip or claims
     /// any GPIOs used by Nathan's buses, recording switch, display, or lights.
+    /// The custom PCB also supplies its D2 battery divider.
     pub fn new(
         adc1: ADC1<'d>,
         a0: GPIO1<'d>,
         a1: GPIO2<'d>,
         a2: GPIO3<'d>,
         a3: GPIO4<'d>,
+        #[cfg(feature = "board-custom-pcb")] battery: GPIO5<'d>,
     ) -> Self {
         let mut config = AdcConfig::new();
         Self {
@@ -35,8 +44,17 @@ impl<'d> PressureReader<'d> {
             a1: config.enable_pin(a1, Attenuation::_11dB),
             a2: config.enable_pin(a2, Attenuation::_11dB),
             a3: config.enable_pin(a3, Attenuation::_11dB),
+            #[cfg(feature = "board-custom-pcb")]
+            battery: config.enable_pin_with_cal::<_, AdcCalCurve<_>>(battery, Attenuation::_11dB),
             adc: Adc::new(adc1, config),
         }
+    }
+
+    #[cfg(feature = "board-custom-pcb")]
+    pub fn read_battery_sample_mv(&mut self) -> u16 {
+        // Discard the first conversion after switching channels, as on the bring-up board.
+        let _ = self.adc.read_blocking(&mut self.battery);
+        self.adc.read_blocking(&mut self.battery)
     }
 
     /// Always reads all four channels in A0..A3 order. Every conversion has

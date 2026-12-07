@@ -1,0 +1,353 @@
+{
+  "input": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/11.LEG",
+  "input_sha256": "da582b6f464c730badd7de3ada6559f3503146416b245bc3dcc12ccce1d77dc5",
+  "csv": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/11.csv",
+  "summary": "/Users/timhoefler/Documents/SDP_GITHUB/SDP27-LegDay/EX_MicroSD_Data/11.summary.json",
+  "block_bytes": 12288,
+  "blocks": 18,
+  "frame_bytes": 120,
+  "frames": 1780,
+  "first_timestamp_us": 1367561315,
+  "last_timestamp_us": 1375467124,
+  "duration_s": 7.905809,
+  "frame_rate_hz": 225.02440926665443,
+  "first_sequence": 307417,
+  "last_sequence": 309196,
+  "missing_frame_sequence_numbers": 0,
+  "duplicate_sequences": 0,
+  "backward_sequence_jumps": 0,
+  "sequence_wraps": 0,
+  "nonincreasing_timestamps": 0,
+  "frame_intervals_us": {
+    "min": 1684,
+    "mean": 4443.962338392355,
+    "median": 4444.0,
+    "p95": 4467,
+    "max": 7968,
+    "above_5000_us": 8
+  },
+  "all_four_imus_fresh_frames": 1760,
+  "fresh_frames_per_imu": [
+    1774,
+    1770,
+    1774,
+    1769
+  ],
+  "valid_pressure_frames_per_channel": [
+    1780,
+    1780,
+    1780,
+    1780
+  ],
+  "available_quaternion_frames_per_imu": [
+    1774,
+    1770,
+    1774,
+    1769
+  ],
+  "nonzero_available_quaternion_frames_per_imu": [
+    1774,
+    1770,
+    1774,
+    1769
+  ],
+  "quaternion_norm_failures_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "imu_axis_rail_hits_per_imu": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "pressure_adc_4095_counts": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "orientation_sources": {
+    "software": 1780
+  },
+  "imu_masks": {
+    "0x01": 2,
+    "0x02": 2,
+    "0x05": 1,
+    "0x07": 6,
+    "0x08": 2,
+    "0x0D": 5,
+    "0x0E": 2,
+    "0x0F": 1760
+  },
+  "pressure_masks": {
+    "0x0F": 1780
+  },
+  "status_flags": {
+    "0x1AC2": 1780
+  },
+  "range_settings": [
+    {
+      "flags_hex": "0x1AC2",
+      "ranges_recorded": true,
+      "accel_range_g": 8,
+      "gyro_range_dps": 1000
+    }
+  ],
+  "channel_raw_ranges": {
+    "imu0_ax": {
+      "count": 1774,
+      "min": -3758,
+      "max": 3388,
+      "zero_count": 0
+    },
+    "imu0_ay": {
+      "count": 1774,
+      "min": -9327,
+      "max": -1392,
+      "zero_count": 0
+    },
+    "imu0_az": {
+      "count": 1774,
+      "min": -2608,
+      "max": 7322,
+      "zero_count": 0
+    },
+    "imu0_gx": {
+      "count": 1774,
+      "min": -4157,
+      "max": 4645,
+      "zero_count": 0
+    },
+    "imu0_gy": {
+      "count": 1774,
+      "min": -10654,
+      "max": 9622,
+      "zero_count": 0
+    },
+    "imu0_gz": {
+      "count": 1774,
+      "min": -3983,
+      "max": 3478,
+      "zero_count": 2
+    },
+    "pressure0_adc": {
+      "count": 1780,
+      "min": 1909,
+      "max": 1993,
+      "zero_count": 0
+    },
+    "imu0_qx_q30": {
+      "count": 1774,
+      "min": -616477184,
+      "max": 89163416,
+      "zero_count": 0
+    },
+    "imu0_qy_q30": {
+      "count": 1774,
+      "min": -668857856,
+      "max": 660377024,
+      "zero_count": 0
+    },
+    "imu0_qz_q30": {
+      "count": 1774,
+      "min": -880118656,
+      "max": 854762304,
+      "zero_count": 0
+    },
+    "imu1_ax": {
+      "count": 1770,
+      "min": -5268,
+      "max": 4997,
+      "zero_count": 1
+    },
+    "imu1_ay": {
+      "count": 1770,
+      "min": -8379,
+      "max": -1125,
+      "zero_count": 0
+    },
+    "imu1_az": {
+      "count": 1770,
+      "min": -5604,
+      "max": 8568,
+      "zero_count": 1
+    },
+    "imu1_gx": {
+      "count": 1770,
+      "min": -5628,
+      "max": 10645,
+      "zero_count": 0
+    },
+    "imu1_gy": {
+      "count": 1770,
+      "min": -17484,
+      "max": 12275,
+      "zero_count": 1
+    },
+    "imu1_gz": {
+      "count": 1770,
+      "min": -5901,
+      "max": 2499,
+      "zero_count": 2
+    },
+    "pressure1_adc": {
+      "count": 1780,
+      "min": 1912,
+      "max": 1977,
+      "zero_count": 0
+    },
+    "imu1_qx_q30": {
+      "count": 1770,
+      "min": -981049728,
+      "max": 119016640,
+      "zero_count": 0
+    },
+    "imu1_qy_q30": {
+      "count": 1770,
+      "min": -982572928,
+      "max": 987802048,
+      "zero_count": 0
+    },
+    "imu1_qz_q30": {
+      "count": 1770,
+      "min": -795667456,
+      "max": 935490560,
+      "zero_count": 0
+    },
+    "imu2_ax": {
+      "count": 1774,
+      "min": -3540,
+      "max": 5503,
+      "zero_count": 3
+    },
+    "imu2_ay": {
+      "count": 1774,
+      "min": -9587,
+      "max": -1730,
+      "zero_count": 0
+    },
+    "imu2_az": {
+      "count": 1774,
+      "min": -2880,
+      "max": 8034,
+      "zero_count": 0
+    },
+    "imu2_gx": {
+      "count": 1774,
+      "min": -4441,
+      "max": 6104,
+      "zero_count": 0
+    },
+    "imu2_gy": {
+      "count": 1774,
+      "min": -9047,
+      "max": 10132,
+      "zero_count": 0
+    },
+    "imu2_gz": {
+      "count": 1774,
+      "min": -3178,
+      "max": 3021,
+      "zero_count": 0
+    },
+    "pressure2_adc": {
+      "count": 1780,
+      "min": 1909,
+      "max": 1961,
+      "zero_count": 0
+    },
+    "imu2_qx_q30": {
+      "count": 1774,
+      "min": -774871232,
+      "max": 138549088,
+      "zero_count": 0
+    },
+    "imu2_qy_q30": {
+      "count": 1774,
+      "min": -753864704,
+      "max": 650813824,
+      "zero_count": 0
+    },
+    "imu2_qz_q30": {
+      "count": 1774,
+      "min": -924896000,
+      "max": 950195584,
+      "zero_count": 0
+    },
+    "imu3_ax": {
+      "count": 1769,
+      "min": -3591,
+      "max": 6344,
+      "zero_count": 0
+    },
+    "imu3_ay": {
+      "count": 1769,
+      "min": -9381,
+      "max": -945,
+      "zero_count": 0
+    },
+    "imu3_az": {
+      "count": 1769,
+      "min": -5278,
+      "max": 15542,
+      "zero_count": 0
+    },
+    "imu3_gx": {
+      "count": 1769,
+      "min": -6118,
+      "max": 10533,
+      "zero_count": 5
+    },
+    "imu3_gy": {
+      "count": 1769,
+      "min": -11965,
+      "max": 13837,
+      "zero_count": 1
+    },
+    "imu3_gz": {
+      "count": 1769,
+      "min": -2788,
+      "max": 5124,
+      "zero_count": 3
+    },
+    "pressure3_adc": {
+      "count": 1780,
+      "min": 1880,
+      "max": 1967,
+      "zero_count": 0
+    },
+    "imu3_qx_q30": {
+      "count": 1769,
+      "min": -969668160,
+      "max": 165926720,
+      "zero_count": 0
+    },
+    "imu3_qy_q30": {
+      "count": 1769,
+      "min": -960743808,
+      "max": 955493504,
+      "zero_count": 0
+    },
+    "imu3_qz_q30": {
+      "count": 1769,
+      "min": -974152384,
+      "max": 992278784,
+      "zero_count": 0
+    }
+  },
+  "warnings": [
+    "20 frames do not contain four fresh IMU slots.",
+    "8 frame-start intervals exceed 5000 us; maximum 7968 us."
+  ],
+  "notes": [
+    "CSV payload fields preserve original integers, including unavailable-slot zeros.",
+    "Channel ranges exclude readings whose corresponding validity/source flags are unavailable.",
+    "Frame-start intervals are not I2C acquisition duration or physical sample synchronization.",
+    "Contiguous frame sequence numbers do not prove that polling captured every hardware sample.",
+    "Pressure validity means ADC channels were read, not that sensors were connected or calibrated.",
+    "Zero quaternion xyz can represent identity only when its availability flags are set."
+  ]
+}

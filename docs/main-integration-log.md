@@ -213,3 +213,20 @@ resolve the unassigned power/network/classifier LEDs, avoid the draft GPIO30
 output, and keep GPIO17 as an input on the custom board. Existing startup has
 not been made safe to flash on the custom PCB by this definition-only step.
 Recording parity, classifier activation, and tasks #1/#3/#16 remain separate.
+
+## P2b - active board and SD-orientation selection, 2026-12-07
+
+The P2a definitions and recovered host tools were committed in `382e51d`.
+Startup now selects the protoboard by default, the right-facing custom PCB with
+`board-custom-pcb`, or Tim's reworked left-facing SD assembly with both
+`board-custom-pcb,sd-left-facing`. The latter flag alone is rejected.
+
+The selected profile now supplies the SD and I2C pin handles, recording input
+and LED, and display bus. Unassigned auxiliary LEDs are optional instead of
+driving GPIO30, GPIO17, or GPIO6. The GPIO task remains a stub; recording, fusion,
+battery monitoring, and classification are not activated by this checkpoint.
+The legacy recorder and sensor-backend files are unchanged, and existing
+teammate comments are preserved.
+
+The cumulative file list, build commands, verification results, earlier work,
+and remaining merge checklist now live in [change_log.md](../change_log.md).

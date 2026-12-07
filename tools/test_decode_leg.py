@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 from pathlib import Path
 import struct
@@ -57,6 +58,29 @@ class DecoderTests(unittest.TestCase):
         self.assertEqual(summary["range_settings"][0]["gyro_range_dps"], 1000)
         self.assertEqual(summary["frame_intervals_us"]["median"], 4444)
         self.assertEqual(json.loads(self.source.with_suffix(".summary.json").read_text()), summary)
+
+    def test_nw_header_uses_declared_layout_and_absolute_offsets(self):
+        prefix = b"NW" + struct.pack(">HH", 1000, 180) + bytes(10)
+        data = prefix + block(frame(), 1000) + block(frame(6555, 1), 1000)
+        self.source.write_bytes(data)
+        self.assertEqual(detect_block_size(self.source), 1000)
+        summary = decode(self.source)
+        self.assertEqual(summary["block_bytes"], 1000)
+        self.assertEqual(summary["nominal_sample_hz"], 180)
+        self.assertEqual(summary["file_header_bytes"], 16)
+        self.assertEqual(summary["input_sha256"], hashlib.sha256(data).hexdigest())
+        with self.source.with_suffix(".csv").open() as source:
+            self.assertEqual([r["file_offset"] for r in csv.DictReader(source)], ["18", "1018"])
+        with self.assertRaisesRegex(ValueError, "conflicts"):
+            decode(self.source, block_bytes=512, force=True)
+
+    def test_nw_truncated_header_invalid_fields_and_partial_physical_block(self):
+        for data in (b"NW", b"NW" + bytes(14),
+                     b"NW" + struct.pack(">HH", 512, 225) + bytes(9) + b"x",
+                     b"NW" + struct.pack(">HH", 512, 225) + bytes(10) + block(frame(), 512)[:-1]):
+            with self.subTest(data=data[:16]), self.assertRaises(ValueError):
+                self.source.write_bytes(data)
+                decode(self.source)
 
     def test_sequence_wrap_gaps_duplicates_backward_time_and_even_median(self):
         payload = b"".join([

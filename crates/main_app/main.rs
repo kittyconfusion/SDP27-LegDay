@@ -8,9 +8,10 @@ compile_error!("main-app will only compile on an esp32s3");
 
 mod bin;
 
+use bin::board;
 use bin::sensors::{
     ImuReader, PressureReader, SensorReader,
-    config::{AcquisitionMode, I2C_BUS_KHZ, SAMPLE_HZ},
+    config::{AcquisitionMode, BusId, I2C_BUS_KHZ, SAMPLE_HZ},
     frame::{self, SensorFrame},
 };
 use bin::ulp_controller;
@@ -23,6 +24,9 @@ use bin::tasks::shared_status::{
 
 // With what functionality do we want to run with
 // Change the preset to configure which and how tasks should run
+#[cfg(feature = "recording")]
+static GLOBAL_CONFIG: GlobalConfig = shared_status::preset_sd_recording();
+#[cfg(not(feature = "recording"))]
 static GLOBAL_CONFIG: GlobalConfig = shared_status::preset_classifying_no_network();
 
 // Only used when actually in readback mode
@@ -52,7 +56,7 @@ use esp_hal::{
     Async,
     clock::CpuClock,
     delay::Delay,
-    gpio::{Input, InputConfig, Level, Output, OutputConfig, Pull},
+    gpio::{Input, InputConfig, Level, Output, OutputConfig},
     i2c,
     i2c::master::I2c,
     interrupt::Priority,
@@ -166,49 +170,94 @@ async fn main(spawner: Spawner) -> ! {
 
     // ======= GPIO PINS =======
     // SPI 2    HARDWIRED AND EXCLUSIVE TO SD CARD
-    let sclk2 = peripherals.GPIO47;
-    let miso2 = peripherals.GPIO38;
-    let mosi2 = peripherals.GPIO21;
-    let cs2 = peripherals.GPIO18;
+    // Supply both assemblies' pins without configuring any outputs yet.
+    // board.rs assigns each handle once using the selected build features.
+    let pins = board::take_pins([
+        peripherals.GPIO7.into(),
+        peripherals.GPIO11.into(),
+        peripherals.GPIO12.into(),
+        peripherals.GPIO13.into(),
+        peripherals.GPIO14.into(),
+        peripherals.GPIO17.into(),
+        peripherals.GPIO18.into(),
+        peripherals.GPIO21.into(),
+        peripherals.GPIO38.into(),
+        peripherals.GPIO47.into(),
+        peripherals.GPIO48.into(),
+    ]);
+    info!(
+        "Board {}: SD CLK{}, MISO{}, MOSI{}, CS{}; recording input GPIO{} ({:?}); display {:?}; battery ADC {:?}",
+        board::SELECTED.name,
+        board::SELECTED.sd.clock,
+        board::SELECTED.sd.miso,
+        board::SELECTED.sd.mosi,
+        board::SELECTED.sd.chip_select,
+        board::SELECTED.recording_switch.gpio,
+        board::SELECTED.recording_switch.active_level,
+        board::SELECTED.display_bus,
+        board::SELECTED.battery_sense_gpio,
+    );
+    let sclk2 = pins.sd_clock;
+    let miso2 = pins.sd_miso;
+    let mosi2 = pins.sd_mosi;
+    let cs2 = pins.sd_chip_select;
 
     // I2C 0
-    let sda0 = peripherals.GPIO11;
-    let scl0 = peripherals.GPIO12;
+    let sda0 = pins.i2c0_sda;
+    let scl0 = pins.i2c0_scl;
 
     // I2C 1
-    let sda1 = peripherals.GPIO13;
-    let scl1 = peripherals.GPIO14;
+    let sda1 = pins.i2c1_sda;
+    let scl1 = pins.i2c1_scl;
 
-    let pressure = PressureReader::new(
+    static ADC: StaticCell<bin::sensors::SharedAdc<'static>> = StaticCell::new();
+    let pressure = ADC.init(Mutex::new(PressureReader::new(
         peripherals.ADC1,
         peripherals.GPIO1,
         peripherals.GPIO2,
         peripherals.GPIO3,
         peripherals.GPIO4,
-    );
+        #[cfg(feature = "board-custom-pcb")]
+        peripherals.GPIO5,
+    )));
+    #[cfg(feature = "board-custom-pcb")]
+    spawner.spawn(bin::tasks::battery_task::monitor(pressure).unwrap());
 
-    let spi2 = Spi::new(
-        peripherals.SPI2, // SPI 0 and 1 are for Flash and PSRAM
-        spi::master::Config::default()
-            .with_frequency(Rate::from_khz(1000))
-            .with_mode(spi::Mode::_0),
-    )
-    .unwrap()
-    .with_sck(sclk2)
-    .with_miso(miso2)
-    .with_mosi(mosi2)
-    .into_async();
+    // The async SPI driver stays on the core that constructs it.
+    let init_sd_bus = move || {
+        let clock_khz = if cfg!(feature = "recording") { 400 } else { 1000 };
+        let spi2 = Spi::new(
+            peripherals.SPI2, // SPI 0 and 1 are for Flash and PSRAM
+            spi::master::Config::default()
+                .with_frequency(Rate::from_khz(clock_khz))
+                .with_mode(spi::Mode::_0),
+        )
+        .unwrap()
+        .with_sck(sclk2)
+        .with_miso(miso2)
+        .with_mosi(mosi2)
+        .into_async();
 
-    let cs2 = Output::new(cs2, Level::High, OutputConfig::default());
+        let cs2 = Output::new(cs2, Level::High, OutputConfig::default());
+
+        (spi2, cs2)
+    };
+    #[cfg(not(feature = "recording"))]
+    let (spi2, cs2) = init_sd_bus();
 
     // GPIO
-    let power_light = Output::new(peripherals.GPIO30, Level::High, OutputConfig::default());
-    let network_connect_light =
-        Output::new(peripherals.GPIO17, Level::High, OutputConfig::default());
-    let classifier_light = Output::new(peripherals.GPIO6, Level::High, OutputConfig::default());
+    // Auxiliary status LEDs do not have agreed wiring yet. Keep them absent
+    // instead of driving GPIO30 (memory) or D8 (the custom recording switch).
+    #[cfg(not(feature = "recording"))]
+    let power_light = None;
+    #[cfg(not(feature = "recording"))]
+    let network_connect_light = None;
+    #[cfg(not(feature = "recording"))]
+    let classifier_light = None;
+    let recording_light = Output::new(pins.recording_led, Level::Low, OutputConfig::default());
     let on_switch = Input::new(
-        peripherals.GPIO7,
-        InputConfig::default().with_pull(Pull::Up),
+        pins.recording_switch,
+        InputConfig::default().with_pull(board::SELECTED.recording_switch.pull),
     );
 
     // ======= THREAD SETUP =======
@@ -240,6 +289,11 @@ async fn main(spawner: Spawner) -> ! {
                 if GLOBAL_CONFIG.is_sd_recording {
                     // Create the sd card recorder on Core 1 because it is blocking
                     // This core will have the SPI2 bus
+                    #[cfg(feature = "recording")]
+                    {
+                        let (spi2, cs2) = init_sd_bus();
+                        spawner.spawn(bin::tasks::recorder::writer(spi2, cs2, delay).unwrap());
+                    }
                 }
                 info!("Core 1 fully initialized");
             });
@@ -269,6 +323,10 @@ async fn main(spawner: Spawner) -> ! {
     // These are currently only used by 1 thread but it should be trivial to share usage
     let shared_i2c0 = I2C0_BUS.init(Mutex::new(i2c0));
     let shared_i2c1 = I2C1_BUS.init(Mutex::new(i2c1));
+    let display_bus = match board::SELECTED.display_bus {
+        BusId::I2c0 => &*shared_i2c0,
+        BusId::I2c1 => &*shared_i2c1,
+    };
 
     //let rec_switch = Input::new(recording_switch, InputConfig::default().with_pull(Pull::Up));
     //let rec_light = Output::new(recording_light, Level::Low, OutputConfig::default());
@@ -281,6 +339,16 @@ async fn main(spawner: Spawner) -> ! {
         .init(InterruptExecutor::new(peripherals.FROM_CPU_INTR2))
         .start(Priority::Priority3);
 
+    #[cfg(feature = "recording")]
+    {
+        let imus = ImuReader::new(shared_i2c0, shared_i2c1, ACQUISITION_MODE);
+        let sensors = SensorReader::new(imus, pressure);
+        spawner.spawn(
+            bin::tasks::recorder::capture(sensors, display_bus, on_switch, recording_light).unwrap(),
+        );
+    }
+
+    #[cfg(not(feature = "recording"))]
     if GLOBAL_CONFIG.is_sd_readback == false {
         // Start up sensor thread task with InterruptExecutor
     } else if !GLOBAL_CONFIG.is_sd_recording {
@@ -314,6 +382,7 @@ async fn main(spawner: Spawner) -> ! {
             sd_sensor_upload_task(&SD_STATUS, &RING, readback_buffers, &ACTIVE_INDEX).unwrap(),
         );
     }
+    #[cfg(not(feature = "recording"))]
     if GLOBAL_CONFIG.is_gpio_connected {
         // Start up gpio thread task
         spawner.spawn(
@@ -326,8 +395,9 @@ async fn main(spawner: Spawner) -> ! {
                 power_light,
                 network_connect_light,
                 classifier_light,
+                recording_light,
                 on_switch,
-                shared_i2c0,
+                display_bus,
             )
             .expect("Unable to create the spawn task gpio_loop :((("),
         );

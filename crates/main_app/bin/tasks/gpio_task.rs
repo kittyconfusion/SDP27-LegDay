@@ -24,9 +24,10 @@ pub async fn gpio_loop(
     sensor_status: &'static Mutex<CriticalSectionRawMutex, SensorStatus>,
     classifier_status: &'static Mutex<CriticalSectionRawMutex, ClassifierStatus>,
 
-    power_light: Output<'static>,
-    network_light: Output<'static>,
-    classifier_light: Output<'static>,
+    power_light: Option<Output<'static>>,
+    network_light: Option<Output<'static>>,
+    classifier_light: Option<Output<'static>>,
+    recording_light: Output<'static>,
     on_switch: Input<'static>,
     bus: &'static Mutex<CriticalSectionRawMutex, I2c<'static, Async>>,
 ) {

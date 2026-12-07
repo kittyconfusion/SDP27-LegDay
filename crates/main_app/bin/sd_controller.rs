@@ -4,6 +4,7 @@ use embedded_sdmmc::{
     Directory, File, Mode, SdCard, SdCardError, TimeSource, Timestamp, Volume, VolumeIdx,
     VolumeManager,
 };
+use legday_core::leg_file::{self, BLOCK_BYTES};
 use ringbuffer::{AllocRingBuffer, RingBuffer};
 
 // Used to control fancy iterative loop
@@ -24,38 +25,41 @@ use crate::bin::sensors::frame::{FRAME_BYTES, SensorFrame};
 
 // These types shorten function declarations later on in the file
 
-type SdVolume<'a> = Option<
-    Volume<
-        'a,
-        SdCard<ExclusiveDevice<Spi<'static, Async>, Output<'static>, Delay>, Delay>,
-        DummyTimeSource,
-        1,
-        1,
-        1,
-    >,
->;
+type Card = SdCard<ExclusiveDevice<Spi<'static, Async>, Output<'static>, Delay>, Delay>;
+type CardVolume<'a> = Volume<'a, Card, DummyTimeSource, 1, 1, 1>;
+type CardDirectory<'a> = Directory<'a, Card, DummyTimeSource, 1, 1, 1>;
+type CardFile<'a> = File<'a, Card, DummyTimeSource, 1, 1, 1>;
 
-type SdDirectory<'a> = Option<
-    Directory<
-        'a,
-        SdCard<ExclusiveDevice<Spi<'static, Async>, Output<'static>, Delay>, Delay>,
-        DummyTimeSource,
-        1,
-        1,
-        1,
-    >,
->;
+type SdVolume<'a> = Option<CardVolume<'a>>;
+type SdDirectory<'a> = Option<CardDirectory<'a>>;
+type SdFile<'a> = Option<CardFile<'a>>;
 
-type SdFile<'a> = Option<
-    File<
-        'a,
-        SdCard<ExclusiveDevice<Spi<'static, Async>, Output<'static>, Delay>, Delay>,
-        DummyTimeSource,
-        1,
-        1,
-        1,
-    >,
->;
+pub struct RecordingFile<'a> {
+    file: CardFile<'a>,
+    directory: CardDirectory<'a>,
+    volume: CardVolume<'a>,
+}
+
+impl RecordingFile<'_> {
+    pub fn append_block(
+        &self,
+        block: &[u8; BLOCK_BYTES],
+    ) -> Result<(), embedded_sdmmc::Error<SdCardError>> {
+        let before = self.file.length();
+        self.file.write(block)?;
+        if self.file.length().checked_sub(before) != Some(BLOCK_BYTES as u32) {
+            return Err(embedded_sdmmc::Error::NotEnoughSpace);
+        }
+        self.file.flush()
+    }
+
+    pub fn close(self) -> Result<(), embedded_sdmmc::Error<SdCardError>> {
+        let file = self.file.close();
+        let dir = self.directory.close();
+        let vol = self.volume.close();
+        file.and(dir).and(vol)
+    }
+}
 
 // All functions run synchronously because sdmmc does not, and has no plans to, support async
 pub struct SdController {
@@ -363,7 +367,7 @@ impl SdController {
         let mut highest_numerical = 0;
 
         // Loop through all names and, if possible, treat them as numbers to compare agsinst
-        let _ = directory.as_ref().unwrap().iterate_dir(|entry| {
+        let scan = directory.as_ref().unwrap().iterate_dir(|entry| {
             if let Ok(num_str) = str::from_utf8(entry.name.base_name()) {
                 if let Ok(num) = num_str.parse::<u16>() {
                     if num > highest_numerical {
@@ -378,20 +382,18 @@ impl SdController {
         // Close directory and volume in reverse order of opening
         self.close_whats_open(volume, directory, None);
 
+        if let Err(error) = scan {
+            error!("SD directory scan failed: {error:?}");
+            return u16::MAX;
+        }
+
         info!("Found highest file number as {highest_numerical}.LEG");
         return highest_numerical;
     }
 
     // 16-byte header at the beginning of sensor recordings
     fn create_header() -> [u8; 16] {
-        const FILE_BLOCK_SIZE: u16 = 12 * 1024;
-
-        let mut header = [0u8; 16];
-        header[..2].copy_from_slice(&[78u8, 87u8]);
-        header[2..4].copy_from_slice(&FILE_BLOCK_SIZE.to_be_bytes());
-        header[4..6].copy_from_slice(&(SAMPLE_HZ as u16).to_be_bytes());
-
-        return header;
+        leg_file::header(SAMPLE_HZ as u16)
     }
 
     fn get_file_header(&mut self, name: &str) -> Result<[u8; 16], ()> {
@@ -430,6 +432,46 @@ impl SdController {
         let is_valid = initials == [78u8, 87u8] && file_block_size > 2 && sample_hz > 0;
 
         (is_valid, file_block_size, sample_hz)
+    }
+
+    #[cfg(feature = "recording")]
+    pub fn set_recording_transfer_clock(&self) {
+        self.volume_manager.device(|card| {
+            card.spi(|device| {
+                device
+                    .bus_mut()
+                    .apply_config(
+                        &esp_hal::spi::master::Config::default()
+                            .with_frequency(esp_hal::time::Rate::from_mhz(1)),
+                    )
+                    .expect("SD transfer clock configuration failed");
+            })
+        });
+    }
+
+    pub fn create_recording(
+        &self,
+        name: &str,
+    ) -> Result<RecordingFile<'_>, embedded_sdmmc::Error<SdCardError>> {
+        let (result, volume, directory, file) = self.open_file_in_root(name, Mode::ReadWriteCreate);
+        if let Err(error) = result {
+            self.close_whats_open(volume, directory, file);
+            return Err(error);
+        }
+        let session = RecordingFile {
+            file: file.unwrap(),
+            directory: directory.unwrap(),
+            volume: volume.unwrap(),
+        };
+        let result = session
+            .file
+            .write(&Self::create_header())
+            .and_then(|_| session.file.flush());
+        if let Err(error) = result {
+            let _ = session.close();
+            return Err(error);
+        }
+        Ok(session)
     }
 
     pub fn write(

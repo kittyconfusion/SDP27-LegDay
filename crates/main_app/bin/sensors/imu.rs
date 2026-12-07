@@ -18,6 +18,9 @@ use super::{
 
 pub type SharedI2c = Mutex<CriticalSectionRawMutex, I2c<'static, Async>>;
 
+const INIT_ATTEMPTS: u8 = 3;
+const INIT_RETRY_DELAY_MS: u64 = 100;
+
 const BANK_SELECT: u8 = 0x7f;
 const WHO_AM_I: u8 = 0x00;
 const EXPECTED_ID: u8 = 0xea;
@@ -71,13 +74,32 @@ impl ImuReader {
             if self.mode.enabled_imu_mask() & (1 << slot) == 0 {
                 continue;
             }
-            *result = match self.initialize_one(slot).await {
-                Ok(()) => {
-                    self.initialized_mask |= 1 << slot;
-                    ImuInitialization::Ready
+            for attempt in 1..=INIT_ATTEMPTS {
+                match self.initialize_one(slot).await {
+                    Ok(()) => {
+                        self.initialized_mask |= 1 << slot;
+                        *result = ImuInitialization::Ready;
+                        log::info!(
+                            "IMU slot {slot} {:?} address 0x{:02x}: ready on attempt {attempt}/{INIT_ATTEMPTS}",
+                            IMU_LAYOUT[slot].bus,
+                            IMU_LAYOUT[slot].address,
+                        );
+                        break;
+                    }
+                    Err(error) => {
+                        log::warn!(
+                            "IMU slot {slot} {:?} address 0x{:02x}: attempt {attempt}/{INIT_ATTEMPTS} failed: {error:?}",
+                            IMU_LAYOUT[slot].bus,
+                            IMU_LAYOUT[slot].address,
+                        );
+                        *result = ImuInitialization::Failed(error);
+                        if attempt < INIT_ATTEMPTS {
+                            // initialize_one has released the I2C mutex before this wait.
+                            Timer::after_millis(INIT_RETRY_DELAY_MS).await;
+                        }
+                    }
                 }
-                Err(error) => ImuInitialization::Failed(error),
-            };
+            }
         }
         report
     }

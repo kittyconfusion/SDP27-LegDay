@@ -19,6 +19,11 @@ from pathlib import Path
 import struct
 import tempfile
 
+if __package__:
+    from .leg_header import HEADER_BYTES, parse_header
+else:
+    from leg_header import HEADER_BYTES, parse_header
+
 
 FRAME = struct.Struct("<QIBBH24h4H12i")
 FRAME_BYTES = 120
@@ -40,17 +45,18 @@ CSV_FIELDS = ["frame_index", "block_index", "file_offset"] + PAYLOAD_FIELDS + AU
 SOURCE_NAMES = {0: "unavailable", 1: "dmp", 2: "software", 3: "reserved"}
 
 
-def blocks(path, block_bytes):
+def blocks(path, block_bytes, data_offset=0):
     """Yield structurally checked padded blocks, including their headers."""
     if block_bytes < FRAME_BYTES + 2 or block_bytes > 65536:
         raise ValueError("Block size must be between 122 and 65536 bytes")
     with Path(path).open("rb") as source:
+        source.seek(data_offset)
         index = 0
         while True:
             block = source.read(block_bytes)
             if not block:
                 return
-            offset = index * block_bytes
+            offset = data_offset + index * block_bytes
             if len(block) != block_bytes:
                 raise ValueError(f"Truncated block at file byte {offset}: {len(block)} bytes")
             used = int.from_bytes(block[:2], "big")
@@ -62,9 +68,9 @@ def blocks(path, block_bytes):
             index += 1
 
 
-def validate_block_size(path, block_bytes):
+def validate_block_size(path, block_bytes, data_offset=0):
     count = 0
-    for _, _, used in blocks(path, block_bytes):
+    for _, _, used in blocks(path, block_bytes, data_offset):
         count += (used - 2) // FRAME_BYTES
     if not count:
         raise ValueError("No 120-byte frames found")
@@ -72,13 +78,18 @@ def validate_block_size(path, block_bytes):
 
 
 def detect_block_size(path):
-    """Test sector-multiple block sizes against every header and padding byte."""
+    """Read the NW block size or infer it from the complete legacy blocks."""
     path = Path(path)
     size = path.stat().st_size
     if not size:
         raise ValueError("Input file is empty")
     with path.open("rb") as source:
-        first_used = int.from_bytes(source.read(2), "big")
+        prefix = source.read(HEADER_BYTES)
+    header = parse_header(prefix)
+    if header:
+        validate_block_size(path, header[0], HEADER_BYTES)
+        return header[0]
+    first_used = int.from_bytes(prefix[:2], "big")
     candidates = []
     for candidate in range(512, min(size, 65536) + 1, 512):
         if candidate < first_used or size % candidate:
@@ -145,8 +156,19 @@ def decode(path, output=None, block_bytes=None, force=False):
     for destination in (output, summary_path):
         if destination.exists() and not force:
             raise ValueError(f"Output already exists: {destination}; use -o or --force")
-    block_bytes = detect_block_size(path) if block_bytes is None else block_bytes
-    validate_block_size(path, block_bytes)
+    with path.open("rb") as source:
+        prefix = source.read(HEADER_BYTES)
+    header = parse_header(prefix)
+    data_offset = HEADER_BYTES if header else 0
+    nominal_hz = None
+    if header:
+        declared_size, nominal_hz = header
+        if block_bytes is not None and block_bytes != declared_size:
+            raise ValueError(f"--block-bytes {block_bytes} conflicts with NW header {declared_size}")
+        block_bytes = declared_size
+    elif block_bytes is None:
+        block_bytes = detect_block_size(path)
+    validate_block_size(path, block_bytes, data_offset)
     output.parent.mkdir(parents=True, exist_ok=True)
 
     imu_masks, pressure_masks, flags_seen, sources, intervals = (Counter() for _ in range(5))
@@ -161,7 +183,7 @@ def decode(path, output=None, block_bytes=None, force=False):
     first = previous = None
     frames = block_count = missing_sequences = duplicates = resets = wraps = 0
     timestamp_errors = long_intervals = 0
-    source_hash = hashlib.sha256()
+    source_hash = hashlib.sha256(prefix[:data_offset])
     # Write into a temporary folder: invalid input must not leave a plausible
     # partial CSV. Only publish the two derived files after decoding completes.
     with tempfile.TemporaryDirectory(prefix=".leg-decode-", dir=output.parent) as temporary:
@@ -169,7 +191,7 @@ def decode(path, output=None, block_bytes=None, force=False):
         with csv_temp.open("w", newline="", encoding="utf-8") as destination:
             writer = csv.writer(destination)
             writer.writerow(CSV_FIELDS)
-            for block_index, block, used in blocks(path, block_bytes):
+            for block_index, block, used in blocks(path, block_bytes, data_offset):
                 block_count += 1
                 source_hash.update(block)
                 for position in range(2, used, FRAME_BYTES):
@@ -197,7 +219,7 @@ def decode(path, output=None, block_bytes=None, force=False):
                         first = (timestamp, sequence)
                     previous = (timestamp, sequence)
                     writer.writerow([
-                        frames, block_index, block_index * block_bytes + position,
+                        frames, block_index, data_offset + block_index * block_bytes + position,
                         *values, dt, delta, f"0x{imu_mask:02X}", f"0x{pressure_mask:02X}",
                         f"0x{flags:04X}", SOURCE_NAMES[source],
                         *imu_valid, *p_valid, *q_available,
@@ -275,6 +297,7 @@ def decode(path, output=None, block_bytes=None, force=False):
         summary = {
             "input": str(path.resolve()), "input_sha256": source_hash.hexdigest(),
             "csv": str(output.resolve()), "summary": str(summary_path.resolve()),
+            "file_header_bytes": data_offset, "nominal_sample_hz": nominal_hz,
             "block_bytes": block_bytes, "blocks": block_count,
             "frame_bytes": FRAME_BYTES, "frames": frames,
             "first_timestamp_us": first[0], "last_timestamp_us": previous[0],
