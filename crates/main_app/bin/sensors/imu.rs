@@ -18,6 +18,8 @@ use super::{
 
 pub type SharedI2c = Mutex<CriticalSectionRawMutex, I2c<'static, Async>>;
 
+// An IMU can miss its first setup right after power-up, so every IMU gets a few
+// attempts with a short pause in between before we call it failed
 const INIT_ATTEMPTS: u8 = 3;
 const INIT_RETRY_DELAY_MS: u64 = 100;
 
@@ -70,15 +72,18 @@ impl ImuReader {
     pub async fn initialize(&mut self) -> [ImuInitialization<Error>; IMU_COUNT] {
         self.initialized_mask = 0;
         let mut report = core::array::from_fn(|_| ImuInitialization::Disabled);
+
         for (slot, result) in report.iter_mut().enumerate() {
             if self.mode.enabled_imu_mask() & (1 << slot) == 0 {
                 continue;
             }
+
             for attempt in 1..=INIT_ATTEMPTS {
                 match self.initialize_one(slot).await {
                     Ok(()) => {
                         self.initialized_mask |= 1 << slot;
                         *result = ImuInitialization::Ready;
+
                         log::info!(
                             "IMU slot {slot} {:?} address 0x{:02x}: ready on attempt {attempt}/{INIT_ATTEMPTS}",
                             IMU_LAYOUT[slot].bus,
@@ -92,9 +97,12 @@ impl ImuReader {
                             IMU_LAYOUT[slot].bus,
                             IMU_LAYOUT[slot].address,
                         );
+
                         *result = ImuInitialization::Failed(error);
+
                         if attempt < INIT_ATTEMPTS {
-                            // initialize_one has released the I2C mutex before this wait.
+                            // The I2C bus is NOT locked during this wait, initialize_one
+                            // already let go of it, so the other IMU on the bus isn't held up
                             Timer::after_millis(INIT_RETRY_DELAY_MS).await;
                         }
                     }
@@ -107,27 +115,35 @@ impl ImuReader {
     async fn initialize_one(&self, slot: usize) -> Result<(), ImuError<Error>> {
         let bus = self.bus(slot);
         let address = IMU_LAYOUT[slot].address;
+
         {
             let mut i2c = bus.lock().await;
             select_bank(&mut i2c, address, 0).await?;
             let actual = read_register(&mut i2c, address, WHO_AM_I).await?;
+
             if actual != EXPECTED_ID {
                 return Err(ImuError::UnexpectedIdentity { actual });
             }
+
             write_register(&mut i2c, address, POWER_1, 0x80).await?;
         }
+
         // Yield without holding the shared bus during the device reset.
         Timer::after_millis(100).await;
+
         {
             let mut i2c = bus.lock().await;
             select_bank(&mut i2c, address, 0).await?;
             write_register(&mut i2c, address, POWER_1, 0x01).await?;
             write_register(&mut i2c, address, POWER_2, 0x00).await?;
         }
+
         Timer::after_millis(100).await;
+
         {
             let mut i2c = bus.lock().await;
             select_bank(&mut i2c, address, 2).await?;
+
             // Retain Nathan's ranges/filters; use config.rs's shared sample-rate
             // divider so hardware output matches the recorder's nominal cadence.
             for (register, value) in [
@@ -139,6 +155,7 @@ impl ImuReader {
             ] {
                 write_register(&mut i2c, address, register, value).await?;
                 let actual = read_register(&mut i2c, address, register).await?;
+
                 if actual != value {
                     return Err(ImuError::ConfigurationMismatch {
                         bank: 2,
@@ -148,12 +165,16 @@ impl ImuReader {
                     });
                 }
             }
+
             select_bank(&mut i2c, address, 0).await?;
             write_register(&mut i2c, address, INTERRUPT_ENABLE_1, 0x01).await?;
         }
+
         Timer::after_millis(100).await;
+
         // Discard the startup indication. A subsequent poll must see new data.
         let mut i2c = bus.lock().await;
+
         select_bank(&mut i2c, address, 0).await?;
         read_register(&mut i2c, address, INTERRUPT_STATUS_1).await?;
         Ok(())
@@ -169,6 +190,7 @@ impl ImuReader {
         let (mut left, mut right) =
             embassy_futures::join::join(self.read_bus(BusId::I2c0), self.read_bus(BusId::I2c1))
                 .await;
+
         core::array::from_fn(|slot| {
             // Move each result once without requiring hardware errors to be Copy.
             if IMU_LAYOUT[slot].bus == BusId::I2c0 {
@@ -181,10 +203,12 @@ impl ImuReader {
 
     async fn read_bus(&self, bus: BusId) -> [Option<ImuReading<Error>>; IMU_COUNT] {
         let mut results = core::array::from_fn(|_| None);
+
         for (slot, result) in results.iter_mut().enumerate() {
             if IMU_LAYOUT[slot].bus != bus {
                 continue;
             }
+
             *result = Some(if self.mode.enabled_imu_mask() & (1 << slot) == 0 {
                 ImuReading::Disabled
             } else if self.initialized_mask & (1 << slot) == 0 {
@@ -204,12 +228,15 @@ impl ImuReader {
         let address = IMU_LAYOUT[slot].address;
         let mut i2c = self.bus(slot).lock().await;
         let read_started_us = Instant::now().as_micros();
+
         // Never cache bank state across releasing the mutex: another bus user
         // might have selected a different bank on this device.
         select_bank(&mut i2c, address, 0).await?;
+
         if read_register(&mut i2c, address, INTERRUPT_STATUS_1).await? & 1 == 0 {
             return Ok(None);
         }
+
         let mut bytes = [0; 12];
         i2c.write_read_async(address, &[ACCEL_X_HIGH], &mut bytes)
             .await

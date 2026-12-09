@@ -84,6 +84,7 @@ pub const SAMPLE_HZ: u64 = 225;
 pub const IMU_SAMPLE_RATE_DIV: u8 = (1125 / SAMPLE_HZ - 1) as u8;
 const _: () =
     assert!(SAMPLE_HZ > 0 && SAMPLE_HZ <= 1125 && 1125 % SAMPLE_HZ == 0 && 1125 / SAMPLE_HZ <= 256);
+
 // Faster transfers give the two IMUs per bus headroom within each ~4.44 ms poll.
 // TODO(Nathan, Tim): verify wiring/pull-ups/display at 400 kHz and measured fresh
 // counts at 225 Hz. Equal nominal rates do not synchronize physical sample times.

@@ -183,10 +183,23 @@ impl RecordingGPIO {
         let device = I2cDevice::new(&bus);
         let mut display: HT16K33<I2cDevice<'_, CriticalSectionRawMutex, I2c<'static, Async>>> =
             HT16K33::new(device, display_address.unwrap());
-        if display.setup().await.is_err() {
-            error!("Initialization failure of 7-seg over I2C. Continuing to run without it.");
-            display_address = None;
+
+        // The display sometimes misses its first setup right after power-up, so give it
+        // three tries. If it still fails we carry on without it (LED + serial log only)
+        for attempt in 1..=3 {
+            match display.setup().await {
+                Ok(()) => break,
+                Err(error) if attempt < 3 => {
+                    log::warn!("7-seg 0x72 setup attempt {attempt}: {error:?}. Retrying.");
+                    Timer::after_millis(100).await;
+                }
+                Err(error) => {
+                    error!("7-seg 0x72 setup failed: {error:?}. Use the recording LED and serial log.");
+                    display_address = None;
+                }
+            }
         }
+
         recording_light.set_low();
 
         Self {

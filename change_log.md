@@ -10,6 +10,17 @@ new code where useful. The recorder's fixed 120-byte sensor-frame format and
 original pressure measurements are to be preserved. Pressure selection belongs
 at classifier ingestion, consistently with training.
 
+## Integration status on December 8, 2026
+
+GitHub lists `main` at `6f1b16e`, `main-improvements` at `fa06d4a`, and
+`tim/main-integration` at `2cdbbed`. The integration branch contains Nathan’s
+baseline and three subsequent commits: portable libraries (`659c64d`),
+host tools and board definitions (`382e51d`), and the board selection, recorder,
+fusion, LEG header and battery integration described in P2b–P5 (`2cdbbed`).
+The December 8 display retries, mid-take IMU timeout, on-card fault log and
+their change-log entries are local working-tree changes. The new timeout
+module, `crates/main_app/bin/tasks/imu_watch.rs`, is still untracked.
+
 ## Baseline and preserved source branches
 
 - Nathan's baseline: `origin/main-improvements`, commit
@@ -72,9 +83,8 @@ References: [data/replay review](docs/alex-offline-replay.md),
 
 - Restored `docs/Data_layout_&_measurements.md` unchanged from the custom-PCB
   branch. Section 10 documents every field in the 120-byte frame. Its bench
-  measurements describe historical firmware/hardware, not a fresh benchmark of
-  Nathan's new task layout. This restoration was still untracked when this log
-  was created; include it deliberately in a later commit.
+  measurements describe historical firmware/hardware. Commit `2cdbbed`
+  includes the restored document.
 - Added a standalone `usb-link-check` example that prints a heartbeat without
   configuring external sensor/SD/status pins. It built, but was not the image
   used for the subsequent flash test.
@@ -248,20 +258,85 @@ The current recorder calls portable fusion math.
   Battery voltage and recording cadence with the new task still need a bench check.
 - Verified GitHub branch tips on Dec 7. `origin/main` at `6f1b16e` and
   `origin/main-improvements` at `fa06d4a` are both ancestors of the published
-  `tim/main-integration` at `382e51d`. Local P2b–P5 edits still need to
-  be reviewed and committed for inclusion in a PR.
+  `tim/main-integration` at `382e51d` at that checkpoint. Commit `2cdbbed`
+  subsequently published P2b–P5 on the integration branch.
 - The user's home `sensor-check` output showed ten fresh samples from I2C0
   address 0x69 with only that IMU connected. The separate diagnostic exercised
   raw acquisition. The recorder, fusion, battery task and SD writer require
   their own hardware checks.
 
+## December 8 recorder changes and field verification
+
+### December 8 recorder dropout handling
+
+- A fresh-data timeout now runs separately for each required IMU during a take.
+  A full second of consecutive unsuccessful polls queues the normal stop/flush
+  behind the recorded frames, then uses the existing 8888 fault display and
+  blinking LED. The serial log identifies the slot, physical assignment, bus,
+  address, sequence and latest poll result. At close, the log reports per-slot
+  counts of data-not-ready polls and I2C errors, including the latest bus error.
+- The threshold is an acquisition policy selected for training. A few misses
+  are expected at equal nominal poll and sensor rates. Longer absences can
+  consume an entire 225-frame classifier window. The recorder keeps the valid
+  prefix and the original frame format for post-run inspection.
+- The bench unit also failed its first display setup while all four IMUs
+  eventually reached Ready. Display setup now gets up to three attempts before
+  acquisition starts. The recorder logs the first debounced OFF level so that
+  arming can be checked even when the display is unavailable.
+- Built and flashed the protoboard recording target. The updated unit found
+  18.LEG on the card, initialized all four IMUs on attempt one and logged that
+  the switch was OFF and armed. The switch subsequently started and closed
+  19.LEG; its end-of-take counters reported zero bus errors on all four slots.
+  Also checked the left-facing custom PCB build.
+  Replaying the four December 8 takes
+  against the Rust timeout logic tripped only file 15 at 5.046 s on slot 1.
+  File-replay evidence establishes the detector behavior. Physical fault
+  isolation and an on-board fault/close test are separate checks.
+
+### December 8 on-card recorder diagnostics
+
+- The SD writer appends one plain-text entry to `LOGS/RECORDER.TXT` after
+  closing each numbered LEG file. It creates the folder on demand. The volume
+  manager now permits the root and LOGS directories to be open together and
+  still permits only one open file. No log writes occur during frame capture.
+- Each take records its filename, milliseconds since boot at logging time,
+  stop reason and recorder sequence. Slots with misses include their placement,
+  bus, address, data-not-ready count, I2C error count and last I2C error.
+  `IMU_STALE` also identifies overdue slots and their final poll results.
+- Startup IMU faults can be saved before a file exists (`file=- IMU_INIT`).
+  Queue-full and SD failures are logged when the medium still accepts writes.
+  The recorder keeps its existing fault display and LED. A diagnostic write
+  failure is reported over serial and does not invalidate an already closed take.
+- Flashed the protoboard, then read back both files from its card. The 374-byte
+  log entry for 20.LEG matched the final sequence (7123) and all four miss
+  counts (1, 2, 1, 1) across 1,314 frames. All four bus-error counts were zero.
+  This bench run verified the normal close path; it did not induce an IMU or
+  media fault. Also checked the custom-PCB left-facing recording build.
+
+### Worn protoboard recordings, files 21–27
+
+- Files 21–25 closed with `SWITCH_OFF`, zero logged I2C errors and fresh
+  readings from all four slots in 21,164 of 21,171 frames.
+- File 26 exercised the mid-take fault and diagnostic write on hardware.
+  Both A4/A5 slots returned `NotReady` on all 227 polls, with zero reported
+  I2C errors. Both A6/A7 slots returned 226 fresh samples. The last frame and
+  the on-card `IMU_STALE` entry agree on sequence 81491 and mask `0x03`.
+- File 27 contains 1,428 stored frames after reboot. Its final frame has all
+  four slots fresh. The card log ends at file 26, so the cause of the second
+  reported 8888 and the close status of file 27 are unknown.
+- Replayed the timestamps and fresh-data masks from the seven raw LEG files
+  through the current Rust `ImuWatch::overdue` on the Mac. Only file 26
+  triggered, at sequence 81491 for slots 0 and 1. This verifies the timeout
+  decision given the recorded inputs. The cause of the missing data-ready
+  indications still requires a hardware or register-level measurement.
+
 ## Remaining integration and merge checklist
 
 - [x] Implement and build recording mode, switch/LED/display acknowledgments,
   software fusion in the capture path and support for both LEG layouts on the host.
-- [ ] Capture one stationary take and one deliberately tilted take on the
-  physical hardware. Verify the actual four-slot freshness, software source
-  counts, orientation response, close acknowledgments and file numbering.
+- [x] Verify stationary four-slot freshness, software quaternion availability,
+  file numbering and switch closure on the protoboard.
+- [ ] Compare the reported orientation against a deliberately applied tilt.
 - [x] Port the custom-PCB battery monitor and verify the estimator and builds.
 - [ ] Compare the custom board's filtered battery voltage with a meter and check
   frame intervals through several battery reporting periods during a recording.

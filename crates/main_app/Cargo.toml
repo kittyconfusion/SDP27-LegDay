@@ -17,9 +17,13 @@ required-features = ["esp32c6"]
 
 [features]
 default = ["esp32s3"]
+# Turns main_app into the SD recorder (bin/tasks/recorder.rs), quaternion fusion included
 recording = ["dep:legday-fusion"]
-# With neither option, keep the team's protoboard wiring. The custom PCB's
-# normal SD mounting faces right; add sd-left-facing for Tim's jumper rework.
+
+# Which board the firmware is built for (see bin/board.rs for the actual pins):
+#   neither feature                     -> protoboard
+#   board-custom-pcb                    -> custom PCB, SD breakout facing right (plugged straight in)
+#   board-custom-pcb + sd-left-facing   -> custom PCB, SD breakout facing left (Tim's jumper rework)
 board-custom-pcb = []
 sd-left-facing = []
 esp32s3 = [

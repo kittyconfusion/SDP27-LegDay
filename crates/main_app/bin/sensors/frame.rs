@@ -20,11 +20,13 @@ pub fn encode<E>(sample: &SensorSample<E>, sequence: u32) -> SensorFrame {
     bytes[0..8].copy_from_slice(&sample.read_started_us.to_le_bytes());
     bytes[8..12].copy_from_slice(&sequence.to_le_bytes());
     bytes[12] = sample.fresh_imu_mask();
+
     // All four ADC channels are configured/read. ADC cannot detect unplugged
     // pressure sensors. TODO(Nathan, Tim): agree on disconnect/calibration rules;
     // 4095 means ADC saturation, not a calibrated force measurement.
     bytes[13] = 0b1111;
     bytes[14..16].copy_from_slice(&RANGE_FLAGS.to_le_bytes());
+
     for (slot, reading) in sample.imus.iter().enumerate() {
         if let ImuReading::Fresh(reading) = reading {
             for (axis, value) in reading
@@ -39,10 +41,12 @@ pub fn encode<E>(sample: &SensorSample<E>, sequence: u32) -> SensorFrame {
             }
         }
     }
+
     for (slot, reading) in sample.pressure.iter().enumerate() {
         let offset = 64 + slot * 2;
         bytes[offset..offset + 2].copy_from_slice(&reading.value.to_le_bytes());
     }
+
     // TODO(Tim, Nathan): Tim supplies quaternion generation and the orientation
     // source bits later. Bytes 72..120 remain zero with source=0 (UNAVAILABLE).
     // Consumers must not reconstruct these placeholders as identity rotations.
@@ -77,14 +81,17 @@ mod tests {
     #[test]
     fn exact_offsets_and_little_endian() {
         let bytes = encode(&sample(), 0x44332211);
+
         assert_eq!(bytes.len(), 120);
         assert_eq!(
             &bytes[..12],
             &[1, 2, 3, 4, 5, 6, 7, 8, 0x11, 0x22, 0x33, 0x44]
         );
+
         assert_eq!(bytes[12], 15);
         assert_eq!(bytes[13], 15);
         assert_eq!(&bytes[14..16], &[0, 0x1a]);
+
         for slot in 0..4 {
             assert_eq!(
                 &bytes[16 + slot * 12..28 + slot * 12],
@@ -93,10 +100,12 @@ mod tests {
                 ]
             );
         }
+
         assert_eq!(&bytes[64..72], &[0, 0, 1, 0, 0x34, 0x12, 0xff, 0x0f]);
         assert_eq!(&bytes[72..], &[0; 48]);
         assert_eq!(u16::from_le_bytes([bytes[14], bytes[15]]) & 0x800f, 0);
     }
+
     #[test]
     fn demo_keeps_missing_slot_and_frame_size() {
         let mut sample = sample();
@@ -106,6 +115,7 @@ mod tests {
         assert_eq!(&bytes[28..40], &[0; 12]);
         assert_eq!(&bytes[40..42], &[2, 0]);
     }
+
     #[test]
     fn stale_or_failed_data_is_never_marked_fresh() {
         let mut sample = sample();

@@ -22,6 +22,7 @@
 #[cfg(not(feature = "esp32s3"))]
 compile_error!("This sensor pinout is for the Nano ESP32-S3, not the Feather ESP32-C6.");
 
+// Battery voltage math. Only the custom PCB has the divider
 #[cfg(feature = "board-custom-pcb")]
 pub mod battery;
 pub mod config;

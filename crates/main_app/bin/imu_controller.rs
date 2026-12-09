@@ -61,7 +61,7 @@ impl ImuController {
         }
     }
 
-    // these functions all run synchronously (figure timing is important-ish)
+    // These functions all run synchronously (figure timing is important-ish)
     // just lock down the i2c bus for the entire time
     pub async fn initialize(&self, address: u8) -> Result<(), Error> {
         let mut i2c = self.i2c_bus.lock().await;

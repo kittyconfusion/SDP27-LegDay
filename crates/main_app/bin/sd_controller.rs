@@ -25,15 +25,23 @@ use crate::bin::sensors::frame::{FRAME_BYTES, SensorFrame};
 
 // These types shorten function declarations later on in the file
 
+// (Tim) The full type names were written out three times below, so they got short names
 type Card = SdCard<ExclusiveDevice<Spi<'static, Async>, Output<'static>, Delay>, Delay>;
-type CardVolume<'a> = Volume<'a, Card, DummyTimeSource, 1, 1, 1>;
-type CardDirectory<'a> = Directory<'a, Card, DummyTimeSource, 1, 1, 1>;
-type CardFile<'a> = File<'a, Card, DummyTimeSource, 1, 1, 1>;
+
+// Two directories can be open together now (root + LOGS, for the recorder's log file)
+// Still only ONE file open at a time
+const MAX_DIRS: usize = 2;
+
+type CardVolume<'a> = Volume<'a, Card, DummyTimeSource, MAX_DIRS, 1, 1>;
+type CardDirectory<'a> = Directory<'a, Card, DummyTimeSource, MAX_DIRS, 1, 1>;
+type CardFile<'a> = File<'a, Card, DummyTimeSource, MAX_DIRS, 1, 1>;
 
 type SdVolume<'a> = Option<CardVolume<'a>>;
 type SdDirectory<'a> = Option<CardDirectory<'a>>;
 type SdFile<'a> = Option<CardFile<'a>>;
 
+// (Tim) One open .LEG file for the recorder. The file, its directory and the volume all
+// stay open for the whole take, so appending a block doesn't have to reopen anything
 pub struct RecordingFile<'a> {
     file: CardFile<'a>,
     directory: CardDirectory<'a>,
@@ -41,18 +49,25 @@ pub struct RecordingFile<'a> {
 }
 
 impl RecordingFile<'_> {
+    // Writes one 12 kB block and flushes it, so a power cut loses at most the block
+    // that was still being filled in RAM
     pub fn append_block(
         &self,
         block: &[u8; BLOCK_BYTES],
     ) -> Result<(), embedded_sdmmc::Error<SdCardError>> {
         let before = self.file.length();
         self.file.write(block)?;
+
+        // Double check that the file really grew by a whole block (catches a full card)
         if self.file.length().checked_sub(before) != Some(BLOCK_BYTES as u32) {
             return Err(embedded_sdmmc::Error::NotEnoughSpace);
         }
+
         self.file.flush()
     }
 
+    // Closes everything in reverse order of opening. All three get closed even if one of
+    // them fails, and the first error is the one reported
     pub fn close(self) -> Result<(), embedded_sdmmc::Error<SdCardError>> {
         let file = self.file.close();
         let dir = self.directory.close();
@@ -67,7 +82,7 @@ pub struct SdController {
     volume_manager: VolumeManager<
         SdCard<ExclusiveDevice<Spi<'static, Async>, Output<'static>, Delay>, Delay>,
         DummyTimeSource,
-        1,
+        MAX_DIRS,
         1,
         1,
     >,
@@ -382,6 +397,8 @@ impl SdController {
         // Close directory and volume in reverse order of opening
         self.close_whats_open(volume, directory, None);
 
+        // (Tim) A failed scan used to be ignored, which could hand back a number that is
+        // too low and risk overwriting a recording. Now it counts as an error
         if let Err(error) = scan {
             error!("SD directory scan failed: {error:?}");
             return u16::MAX;
@@ -393,6 +410,7 @@ impl SdController {
 
     // 16-byte header at the beginning of sensor recordings
     fn create_header() -> [u8; 16] {
+        // (Tim) Moved into legday-core so the firmware and the test code build the same header
         leg_file::header(SAMPLE_HZ as u16)
     }
 
@@ -434,6 +452,8 @@ impl SdController {
         (is_valid, file_block_size, sample_hz)
     }
 
+    // (Tim) The card gets initialised at 400 kHz. Once it is mounted, the recorder calls
+    // this to switch the SPI bus up to 1 MHz for the actual data
     #[cfg(feature = "recording")]
     pub fn set_recording_transfer_clock(&self) {
         self.volume_manager.device(|card| {
@@ -449,28 +469,65 @@ impl SdController {
         });
     }
 
+    // (Tim) Adds one line of text to LOGS/RECORDER.TXT, creating the LOGS folder the first
+    // time. The recorder only calls this between takes, never while frames are being written
+    #[cfg(feature = "recording")]
+    pub fn append_diagnostic(&self, entry: &str) -> Result<(), embedded_sdmmc::Error<SdCardError>> {
+        let vol = self.volume_manager.open_volume(VolumeIdx(0))?;
+        let root = vol.open_root_dir()?;
+
+        let logs = match root.open_dir("LOGS") {
+            Err(embedded_sdmmc::Error::NotFound) => {
+                root.make_dir_in_dir("LOGS")?;
+                root.open_dir("LOGS")?
+            }
+            result => result?,
+        };
+
+        let file = logs.open_file_in_dir("RECORDER.TXT", Mode::ReadWriteCreateOrAppend)?;
+        let before = file.length();
+        file.write(entry.as_bytes())?;
+
+        if file.length().checked_sub(before) != Some(entry.len() as u32) {
+            return Err(embedded_sdmmc::Error::NotEnoughSpace);
+        }
+
+        file.close()?;
+        logs.close()?;
+        root.close()?;
+        vol.close()
+    }
+
+    // (Tim) Starts a new recording: creates the file (this FAILS if the name already
+    // exists, so nothing can be overwritten), then writes and flushes the 16-byte header
+    // The returned file stays open until the recorder closes it at the end of the take
     pub fn create_recording(
         &self,
         name: &str,
     ) -> Result<RecordingFile<'_>, embedded_sdmmc::Error<SdCardError>> {
         let (result, volume, directory, file) = self.open_file_in_root(name, Mode::ReadWriteCreate);
+
         if let Err(error) = result {
             self.close_whats_open(volume, directory, file);
             return Err(error);
         }
+
         let session = RecordingFile {
             file: file.unwrap(),
             directory: directory.unwrap(),
             volume: volume.unwrap(),
         };
+
         let result = session
             .file
             .write(&Self::create_header())
             .and_then(|_| session.file.flush());
+
         if let Err(error) = result {
             let _ = session.close();
             return Err(error);
         }
+
         Ok(session)
     }
 

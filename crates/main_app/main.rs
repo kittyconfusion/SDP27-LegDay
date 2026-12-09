@@ -24,6 +24,9 @@ use bin::tasks::shared_status::{
 
 // With what functionality do we want to run with
 // Change the preset to configure which and how tasks should run
+//
+// (Tim) Building with `--features recording` picks the SD recording preset by itself,
+// so nobody has to edit this line just to flash a recorder
 #[cfg(feature = "recording")]
 static GLOBAL_CONFIG: GlobalConfig = shared_status::preset_sd_recording();
 #[cfg(not(feature = "recording"))]
@@ -88,7 +91,7 @@ use alloc::format;
 
 use crate::bin::tasks::sd_readback_task::{sd_readback_task, sd_sensor_upload_task};
 
-//  === THREAD-SAFE VARIABLES ===
+// ======================= THREAD-SAFE VARIABLES =========================================
 static GPIO_STATUS: Mutex<CriticalSectionRawMutex, GpioStatus> = Mutex::new(GpioStatus {
     is_power_on: false,
     error_state: false,
@@ -143,7 +146,7 @@ async fn main(spawner: Spawner) -> ! {
     esp_println::logger::init_logger_from_env(); // Makes error!, info!, etc. work
     info!("Start'er up");
 
-    // ======= BOILERPLACE INITIALIZATION ========
+    // ================== BOILERPLACE INITIALIZATION =================================
 
     let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
     let peripherals = esp_hal::init(config);
@@ -168,10 +171,12 @@ async fn main(spawner: Spawner) -> ! {
     let mut ulp_core = UlpCore::new(peripherals.ULP_RISCV_CORE);
     ulp_controller::init(&mut ulp_core);
 
-    // ======= GPIO PINS =======
+    // ======================== GPIO PINS ========================================
     // SPI 2    HARDWIRED AND EXCLUSIVE TO SD CARD
-    // Supply both assemblies' pins without configuring any outputs yet.
-    // board.rs assigns each handle once using the selected build features.
+    //
+    // (Tim) The pin numbers now live in bin/board.rs, which holds the protoboard and
+    // custom PCB wiring. We hand it every pin that ANY of the boards might use, and it
+    // gives back the right one for each job on the board this build was made for
     let pins = board::take_pins([
         peripherals.GPIO7.into(),
         peripherals.GPIO11.into(),
@@ -185,6 +190,8 @@ async fn main(spawner: Spawner) -> ! {
         peripherals.GPIO47.into(),
         peripherals.GPIO48.into(),
     ]);
+
+    // Print the selected wiring at boot, so a wrong board build is obvious in the serial log
     info!(
         "Board {}: SD CLK{}, MISO{}, MOSI{}, CS{}; recording input GPIO{} ({:?}); display {:?}; battery ADC {:?}",
         board::SELECTED.name,
@@ -197,6 +204,7 @@ async fn main(spawner: Spawner) -> ! {
         board::SELECTED.display_bus,
         board::SELECTED.battery_sense_gpio,
     );
+
     let sclk2 = pins.sd_clock;
     let miso2 = pins.sd_miso;
     let mosi2 = pins.sd_mosi;
@@ -210,6 +218,8 @@ async fn main(spawner: Spawner) -> ! {
     let sda1 = pins.i2c1_sda;
     let scl1 = pins.i2c1_scl;
 
+    // The pressure reader sits behind a lock, because on the custom PCB the battery
+    // monitor borrows the same ADC between sensor reads
     static ADC: StaticCell<bin::sensors::SharedAdc<'static>> = StaticCell::new();
     let pressure = ADC.init(Mutex::new(PressureReader::new(
         peripherals.ADC1,
@@ -220,12 +230,23 @@ async fn main(spawner: Spawner) -> ! {
         #[cfg(feature = "board-custom-pcb")]
         peripherals.GPIO5,
     )));
+
+    // Only the custom PCB has a battery divider to read
     #[cfg(feature = "board-custom-pcb")]
     spawner.spawn(bin::tasks::battery_task::monitor(pressure).unwrap());
 
-    // The async SPI driver stays on the core that constructs it.
+    // The SPI bus has to be created ON the core that will use it. Wrapping the setup in a
+    // closure lets recording mode run it later on Core 1 (where the SD writer lives)
+    // while every other mode still runs it right here on Core 0
+    //
+    // Recording starts the card at 400 kHz, the safe speed for SD power-up. The recorder
+    // raises it to 1 MHz once the card is mounted
     let init_sd_bus = move || {
-        let clock_khz = if cfg!(feature = "recording") { 400 } else { 1000 };
+        let clock_khz = if cfg!(feature = "recording") {
+            400
+        } else {
+            1000
+        };
         let spi2 = Spi::new(
             peripherals.SPI2, // SPI 0 and 1 are for Flash and PSRAM
             spi::master::Config::default()
@@ -242,25 +263,29 @@ async fn main(spawner: Spawner) -> ! {
 
         (spi2, cs2)
     };
+
     #[cfg(not(feature = "recording"))]
     let (spi2, cs2) = init_sd_bus();
 
     // GPIO
-    // Auxiliary status LEDs do not have agreed wiring yet. Keep them absent
-    // instead of driving GPIO30 (memory) or D8 (the custom recording switch).
+    // (Tim) The power / network / classifier LEDs don't have agreed wiring yet, so they
+    // are left out (None) for now. They used to drive GPIO30, which belongs to the
+    // module's memory, and GPIO17, which is the RECORD switch on the custom PCB
     #[cfg(not(feature = "recording"))]
     let power_light = None;
     #[cfg(not(feature = "recording"))]
     let network_connect_light = None;
     #[cfg(not(feature = "recording"))]
     let classifier_light = None;
+
+    // The LED, switch pin and switch pull direction all come from the selected board
     let recording_light = Output::new(pins.recording_led, Level::Low, OutputConfig::default());
     let on_switch = Input::new(
         pins.recording_switch,
         InputConfig::default().with_pull(board::SELECTED.recording_switch.pull),
     );
 
-    // ======= THREAD SETUP =======
+    // ============================= THREAD SETUP ===================================================
     // Core 0 needs to setup both I2C busses
     // THREAD: Sensors and Data -> Classifier Buffer
     // THREAD: GPIO             -> Global enum and status display
@@ -291,6 +316,7 @@ async fn main(spawner: Spawner) -> ! {
                     // This core will have the SPI2 bus
                     #[cfg(feature = "recording")]
                     {
+                        // The SD writer owns the card from here on (see tasks/recorder.rs)
                         let (spi2, cs2) = init_sd_bus();
                         spawner.spawn(bin::tasks::recorder::writer(spi2, cs2, delay).unwrap());
                     }
@@ -300,7 +326,7 @@ async fn main(spawner: Spawner) -> ! {
         },
     );
 
-    // ======= CORE 0 THREADING =======
+    // =========================== CORE 0 THREADING ================================
     // Setup async I2C busses and add them to their mutex to allow multiple-thread use
     let i2c0 = I2c::new(
         peripherals.I2C0,
@@ -323,6 +349,8 @@ async fn main(spawner: Spawner) -> ! {
     // These are currently only used by 1 thread but it should be trivial to share usage
     let shared_i2c0 = I2C0_BUS.init(Mutex::new(i2c0));
     let shared_i2c1 = I2C1_BUS.init(Mutex::new(i2c1));
+
+    // The 7-seg display is on I2C 0 on the protoboard, but on I2C 1 on the custom PCB
     let display_bus = match board::SELECTED.display_bus {
         BusId::I2c0 => &*shared_i2c0,
         BusId::I2c1 => &*shared_i2c1,
@@ -339,12 +367,15 @@ async fn main(spawner: Spawner) -> ! {
         .init(InterruptExecutor::new(peripherals.FROM_CPU_INTR2))
         .start(Priority::Priority3);
 
+    // Recording mode: the capture task reads the sensors, watches the switch and drives
+    // the LED + display by itself, so the gpio task below is NOT started in this mode
     #[cfg(feature = "recording")]
     {
         let imus = ImuReader::new(shared_i2c0, shared_i2c1, ACQUISITION_MODE);
         let sensors = SensorReader::new(imus, pressure);
         spawner.spawn(
-            bin::tasks::recorder::capture(sensors, display_bus, on_switch, recording_light).unwrap(),
+            bin::tasks::recorder::capture(sensors, display_bus, on_switch, recording_light)
+                .unwrap(),
         );
     }
 

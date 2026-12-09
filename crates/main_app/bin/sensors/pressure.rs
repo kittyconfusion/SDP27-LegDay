@@ -14,6 +14,7 @@ use esp_hal::{
 
 use super::{config::PRESSURE_COUNT, sample::Timed};
 
+// The ADC behind a lock, shared by the sensor loop (pressure) and the battery task
 pub type SharedAdc<'d> = Mutex<CriticalSectionRawMutex, PressureReader<'d>>;
 
 pub struct PressureReader<'d> {
@@ -22,6 +23,9 @@ pub struct PressureReader<'d> {
     a1: AdcPin<GPIO2<'d>, ADC1<'d>>,
     a2: AdcPin<GPIO3<'d>, ADC1<'d>>,
     a3: AdcPin<GPIO4<'d>, ADC1<'d>>,
+
+    // Battery divider on D2. Unlike the pressure pins this one uses the chip's calibration
+    // curve, so its readings come back in millivolts instead of raw counts
     #[cfg(feature = "board-custom-pcb")]
     battery: AdcPin<GPIO5<'d>, ADC1<'d>, AdcCalCurve<ADC1<'d>>>,
 }
@@ -52,7 +56,8 @@ impl<'d> PressureReader<'d> {
 
     #[cfg(feature = "board-custom-pcb")]
     pub fn read_battery_sample_mv(&mut self) -> u16 {
-        // Discard the first conversion after switching channels, as on the bring-up board.
+        // The first reading right after switching ADC channels still carries a bit of the
+        // previous channel, so read twice and keep the second one
         let _ = self.adc.read_blocking(&mut self.battery);
         self.adc.read_blocking(&mut self.battery)
     }
