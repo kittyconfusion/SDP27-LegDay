@@ -16,16 +16,23 @@ required-features = ["esp32c6"]
 
 
 [features]
-default = ["esp32s3"]
+# A plain `cargo run --release` builds the SD recorder for the custom PCB with the SD
+# breakout facing LEFT (the jumper rework). The other setups:
+#
+#   breakout facing RIGHT (no jumpers)   ->  --features sd-right-facing
+#   protoboard recorder                  ->  --no-default-features --features esp32s3,recording
+#   Nathan's classifying preset          ->  --no-default-features --features esp32s3,board-custom-pcb
+default = ["esp32s3", "board-custom-pcb", "recording"]
+
 # Turns main_app into the SD recorder (bin/tasks/recorder.rs), quaternion fusion included
 recording = ["dep:legday-fusion"]
 
-# Which board the firmware is built for (see bin/board.rs for the actual pins):
-#   neither feature                     -> protoboard
-#   board-custom-pcb                    -> custom PCB, SD breakout facing right (plugged straight in)
-#   board-custom-pcb + sd-left-facing   -> custom PCB, SD breakout facing left (Tim's jumper rework)
+# Which board the firmware is built for (see bin/board.rs for the actual pins)
+# Without board-custom-pcb the build is for the protoboard
 board-custom-pcb = []
-sd-left-facing = []
+
+# Only for a custom PCB whose SD breakout is plugged straight in and faces right
+sd-right-facing = []
 esp32s3 = [
     "esp-backtrace/esp32s3",
     "esp-hal/esp32s3",

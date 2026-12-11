@@ -2,9 +2,9 @@
 //!
 //! Until the team fully moves over to the custom PCB, the same firmware has to work on:
 //!
-//!   1. the protoboard                              (no extra build features)
-//!   2. the custom PCB, SD breakout facing RIGHT    (--features board-custom-pcb)
-//!   3. the custom PCB, SD breakout facing LEFT     (--features board-custom-pcb,sd-left-facing)
+//!   1. the custom PCB, SD breakout facing LEFT     (the default build, no flags needed)
+//!   2. the custom PCB, SD breakout facing RIGHT    (--features sd-right-facing)
+//!   3. the protoboard                              (--no-default-features --features esp32s3,recording)
 //!
 //! The SD header on the custom PCB was laid out in reverse order. A breakout plugged
 //! straight in faces right and works as is (Nathan's unit). Mine faces left, with three
@@ -17,9 +17,9 @@
 use super::sensors::config::{self, BusId};
 use esp_hal::gpio::{AnyPin, Level, Pin, Pull};
 
-#[cfg(all(feature = "sd-left-facing", not(feature = "board-custom-pcb")))]
+#[cfg(all(feature = "sd-right-facing", not(feature = "board-custom-pcb")))]
 compile_error!(
-    "sd-left-facing requires board-custom-pcb; the protoboard has no SD orientation option"
+    "sd-right-facing requires board-custom-pcb; the protoboard has no SD orientation option"
 );
 
 // =========================== WHAT A BOARD PROFILE CONTAINS ===========================
@@ -106,7 +106,7 @@ pub const CUSTOM_PCB_REWORKED: BoardProfile = BoardProfile {
         active_level: Level::High,
     },
     recording_led_gpio: 48,      // Nano D13
-    display_bus: BusId::I2c1,    // J11 / I2C_2B
+    display_bus: BusId::I2c0,    // J10 ribbon (A4 / A5)
     battery_sense_gpio: Some(5), // Nano D2; analog input through the divider
     i2c0_sda_scl: [config::I2C0_SDA_GPIO, config::I2C0_SCL_GPIO],
     i2c1_sda_scl: [config::I2C1_SDA_GPIO, config::I2C1_SCL_GPIO],
@@ -126,10 +126,10 @@ pub const CUSTOM_PCB: BoardProfile = BoardProfile {
 
 // Chosen once at compile time from the build features. Nothing switches pins at runtime
 pub const SELECTED: BoardProfile = if cfg!(feature = "board-custom-pcb") {
-    if cfg!(feature = "sd-left-facing") {
-        CUSTOM_PCB_REWORKED
-    } else {
+    if cfg!(feature = "sd-right-facing") {
         CUSTOM_PCB
+    } else {
+        CUSTOM_PCB_REWORKED
     }
 } else {
     PROTOBOARD

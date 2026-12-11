@@ -330,6 +330,27 @@ The current recorder calls portable fusion math.
   decision given the recorded inputs. The cause of the missing data-ready
   indications still requires a hardware or register-level measurement.
 
+## December 9 · J10 ribbon display and default recording build
+
+- Compared with `4e7d638`, the local custom board profile selects I2C0 for
+  the display. Both SD orientations inherit this setting. The display on the
+  J10 ribbon uses pad 10 (SDA, A4) and pad 12 (SCL, A5). J11 still physically
+  shares A6/A7 on I2C1. The old inline J11 comment describes the earlier setup.
+- The default feature list in `crates/main_app/Cargo.toml` is now `esp32s3`,
+  `board-custom-pcb` and `recording`, so a plain `cargo run --release` from the
+  workspace root builds the recorder for the custom PCB with the left-facing
+  (reworked) SD breakout.
+- December 10: the `sd-left-facing` feature was replaced by its opposite,
+  `sd-right-facing`. Left-facing is the default, and a right-facing breakout
+  needs only `--features sd-right-facing`. The build commands in the earlier
+  sections of this log predate that change.
+- The protoboard recorder is `--no-default-features --features esp32s3,recording`.
+  The non-recording preset on the custom PCB is `--no-default-features
+  --features esp32s3,board-custom-pcb`.
+- Verified the default with `cargo build --locked --offline --release`.
+  The J10 pad assignments were checked against the main PCB's KiCad layout.
+  Ribbon continuity and the auxiliary board wiring still require meter readings.
+
 ## Remaining integration and merge checklist
 
 - [x] Implement and build recording mode, switch/LED/display acknowledgments,
