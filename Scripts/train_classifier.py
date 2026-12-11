@@ -135,7 +135,10 @@ def train_model(args, class_names, train, val):
     # Standardize every channel with statistics from the training set only.
     # The same mean/std travel inside the model file to the S3.
     mean = x_train.mean(axis=(0, 2)).astype(np.float32)
-    std = np.maximum(x_train.std(axis=(0, 2)), 1e-3).astype(np.float32)
+    measured_std = x_train.std(axis=(0, 2))
+    std = np.maximum(measured_std, 1e-3).astype(np.float32)
+    # Keep absent channels (such as disconnected pressure sensors) quiet.
+    noise_channels = torch.from_numpy(measured_std > 0)[None, :, None]
 
     def normalize(x):
         return (x - mean[None, :, None]) / std[None, :, None]
@@ -167,7 +170,7 @@ def train_model(args, class_names, train, val):
 
             # Augmentation: small noise and a random gain per window, so the
             # model does not memorise exact amplitudes of one recording.
-            x = x * torch.empty(len(batch), 1, 1).uniform_(0.9, 1.1) + 0.05 * torch.randn_like(x)
+            x = x * torch.empty(len(batch), 1, 1).uniform_(0.9, 1.1) + 0.05 * torch.randn_like(x) * noise_channels
 
             optimizer.zero_grad()
             loss = loss_fn(model(x), y_train_t[batch])

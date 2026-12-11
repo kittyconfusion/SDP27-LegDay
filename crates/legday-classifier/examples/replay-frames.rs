@@ -1,7 +1,7 @@
 //! Replay extracted 120-byte frames through the existing classifier on a computer.
 //!
 //! First use Scripts/unpack_leg.py to remove a legacy .LEG file's block wrapper.
-//! This is a pipeline check with the synthetic demo model, not an accuracy test.
+//! Optionally load a trained .ldm and check its paired PyTorch golden window.
 
 use legday_classifier::{cnn, preprocess};
 use legday_core::fused::{FUSED_FRAME_WIRE_BYTES, FusedFrame, status};
@@ -14,17 +14,21 @@ const MAX_STEP_US: u64 = 2 * 1_000_000 / SAMPLE_HZ;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
-    let path = args.next().ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "usage: replay-frames extracted.Q6B [--no-pressure]",
-        )
-    })?;
-    let no_pressure = match (args.next(), args.next()) {
-        (None, None) => false,
-        (Some(flag), None) if flag == "--no-pressure" => true,
-        _ => return Err("usage: replay-frames extracted.Q6B [--no-pressure]".into()),
-    };
+    const USAGE: &str = "usage: replay-frames extracted.Q6B [--no-pressure] [--model model.ldm] [--golden golden.bin]";
+    let path = args
+        .next()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, USAGE))?;
+    let mut no_pressure = false;
+    let mut model_path = None;
+    let mut golden_path = None;
+    while let Some(flag) = args.next() {
+        match flag.as_str() {
+            "--no-pressure" => no_pressure = true,
+            "--model" => model_path = Some(args.next().ok_or(USAGE)?),
+            "--golden" => golden_path = Some(args.next().ok_or(USAGE)?),
+            _ => return Err(USAGE.into()),
+        }
+    }
     let bytes = fs::read(&path)?;
     if bytes.is_empty() || bytes.len() % FUSED_FRAME_WIRE_BYTES != 0 {
         return Err("Input must contain whole 120-byte frames. Unpack .LEG blocks first.".into());
@@ -36,8 +40,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             FusedFrame::decode_le(encoded)
         })
         .collect();
-    let model = cnn::Model::parse(&cnn::DEMO_MODEL.0)
-        .map_err(|error| format!("Demo model could not be parsed: {error:?}"))?;
+    let exported = model_path.as_ref().map(fs::read).transpose()?;
+    let model = cnn::Model::parse(exported.as_deref().unwrap_or(&cnn::DEMO_MODEL.0))
+        .map_err(|error| format!("Model could not be parsed: {error:?}"))?;
     let needed = model.steps * model.decimation;
     if frames.len() < needed {
         return Err(format!("Need {needed} frames, found {}.", frames.len()).into());
@@ -56,7 +61,21 @@ fn main() -> Result<(), Box<dyn Error>> {
             usize::from(frame.raw.status_flags & status::ORIENTATION_SOURCE_MASK != 0);
     }
 
-    println!("PIPELINE CHECK ONLY: synthetic demo weights; no ground-truth accuracy computed.");
+    println!(
+        "Model: {}",
+        model_path.as_deref().unwrap_or("embedded synthetic demo")
+    );
+    if let Some(golden) = golden_path {
+        let check = cnn::check_against_golden(&model, &fs::read(golden)?, &mut input, &mut scratch)
+            .map_err(|error| format!("Golden check failed: {error:?}"))?;
+        if !check.same_answer || !(check.max_error < 1e-3) {
+            return Err(format!("Golden mismatch: {check:?}").into());
+        }
+        println!(
+            "PyTorch/Rust golden check passed; max relative error {:.6}",
+            check.max_error
+        );
+    }
     println!("Input: {path}");
     println!(
         "Frames: {}; fresh per IMU: {fresh_counts:?}; orientation-source frames: {orientation_frames}",
@@ -135,10 +154,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         frames.len() % needed
     );
     for (class, count) in top_counts.iter().enumerate() {
-        println!(
-            "Synthetic-model top output {}: {count} windows",
-            model.class_name(class)
-        );
+        println!("Top output {}: {count} windows", model.class_name(class));
     }
     if inferred == 0 {
         return Err("No complete, timing-continuous windows were available.".into());
