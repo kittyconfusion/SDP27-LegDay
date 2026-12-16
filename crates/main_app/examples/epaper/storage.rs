@@ -125,7 +125,47 @@ pub enum Header {
 pub struct Info {
     pub bytes: u32,
     pub header: Header,
-    pub first: Option<(u32, u8, u8, bool)>,
+    pub first: Option<FusedFrame>,
+}
+
+// Calculated only when File Information opens. A partial tail or malformed
+// block must not turn into a plausible frame count or a made-up duration.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Totals {
+    pub blocks: u32,
+    pub frames: Option<u32>,
+    pub span_us: Option<u64>,
+    pub issue: Option<&'static str>,
+}
+
+impl Info {
+    pub fn first_summary(&self) -> Option<(u32, u8, u8, bool)> {
+        let raw = &self.first.as_ref()?.raw;
+        Some((
+            raw.sequence,
+            raw.valid_imu_mask,
+            raw.valid_pressure_mask,
+            raw.status_flags & status::SYNTHETIC != 0,
+        ))
+    }
+}
+
+fn block_frames<D: BlockDevice>(
+    file: &Handle<'_, D>,
+    offset: u32,
+    block: u32,
+) -> Result<Option<u32>> {
+    file.seek_from_start(offset).map_err(|_| "SEEK FAILED")?;
+    let mut size = [0; 2];
+    read_exact(file, &mut size)?;
+    // The big-endian used length includes its own two bytes, but no padding.
+    let used = u32::from(u16::from_be_bytes(size));
+    let stride = FUSED_FRAME_WIRE_BYTES as u32;
+    Ok(if used > 2 && used <= block && (used - 2) % stride == 0 {
+        Some((used - 2) / stride)
+    } else {
+        None
+    })
 }
 
 pub struct Storage<'a, D: BlockDevice> {
@@ -301,26 +341,77 @@ impl<'a, D: BlockDevice> Storage<'a, D> {
         } else {
             (0, BLOCK_BYTES)
         };
-        if info.bytes as usize >= start + block {
-            file.seek_from_start(start as u32)
-                .map_err(|_| "SEEK FAILED")?;
-            let mut size = [0; 2];
-            read_exact(&file, &mut size)?;
-            let used = u16::from_be_bytes(size) as usize;
-            if used > 2 && used <= block && (used - 2) % FUSED_FRAME_WIRE_BYTES == 0 {
-                let mut data = [0; FUSED_FRAME_WIRE_BYTES];
-                read_exact(&file, &mut data)?;
-                let raw = FusedFrame::decode_le(&data).raw;
-                info.first = Some((
-                    raw.sequence,
-                    raw.valid_imu_mask,
-                    raw.valid_pressure_mask,
-                    raw.status_flags & status::SYNTHETIC != 0,
-                ));
-            }
+        if info.bytes as usize >= start + block
+            && block_frames(&file, start as u32, block as u32)?.is_some()
+        {
+            let mut data = [0; FUSED_FRAME_WIRE_BYTES];
+            read_exact(&file, &mut data)?;
+            info.first = Some(FusedFrame::decode_le(&data));
         }
         file.close().map_err(|_| "FILE CLOSE ERROR")?;
         Ok(info)
+    }
+
+    pub fn totals(&self, name: Name, info: &Info) -> Result<Totals> {
+        let (start, block) = match info.header {
+            Header::Nw { block, .. } => (HEADER_BYTES as u32, u32::from(block)),
+            Header::Legacy => (0, BLOCK_BYTES as u32),
+            Header::Invalid => {
+                return Ok(Totals {
+                    issue: Some("INVALID NW HEADER"),
+                    ..Totals::default()
+                });
+            }
+        };
+        let body = info.bytes - start;
+        let mut totals = Totals {
+            blocks: body / block,
+            ..Totals::default()
+        };
+        // Bound blocking SPI reads on very large or corrupt files.
+        totals.issue = if body % block != 0 {
+            Some("PARTIAL BLOCK")
+        } else if totals.blocks == 0 {
+            Some("NO BLOCKS")
+        } else if totals.blocks > 1024 {
+            Some("SCAN LIMIT 1024")
+        } else {
+            None
+        };
+        if totals.issue.is_some() {
+            return Ok(totals);
+        }
+        let file = self
+            .dir()?
+            .open_file_in_dir(name.text(), Mode::ReadOnly)
+            .map_err(|_| "FILE OPEN FAILED")?;
+        let mut count = 0;
+        // One short read per block. A block may be partly filled anywhere
+        // in a take, so file size alone doesn't tell us how many samples fit.
+        for i in 0..totals.blocks {
+            let offset = start + i * block;
+            let Some(n) = block_frames(&file, offset, block)? else {
+                totals.issue = Some("BAD BLOCK LENGTH");
+                break;
+            };
+            count += n;
+            if i + 1 == totals.blocks {
+                let last = offset + 2 + (n - 1) * FUSED_FRAME_WIRE_BYTES as u32;
+                file.seek_from_start(last).map_err(|_| "SEEK FAILED")?;
+                let mut timestamp = [0; 8];
+                read_exact(&file, &mut timestamp)?;
+                totals.frames = Some(count);
+                totals.span_us = info
+                    .first
+                    .as_ref()
+                    .and_then(|f| u64::from_le_bytes(timestamp).checked_sub(f.raw.timestamp_us));
+                if totals.span_us.is_none() {
+                    totals.issue = Some("CHECK TIMESTAMPS")
+                }
+            }
+        }
+        file.close().map_err(|_| "FILE CLOSE ERROR")?;
+        Ok(totals)
     }
 
     pub fn start(&mut self, name: Name) -> Result<()> {
@@ -376,7 +467,7 @@ impl<'a, D: BlockDevice> Storage<'a, D> {
                     block: BLOCK_BYTES as u16,
                     hz: HZ,
                 })
-            || info.first != Some((0, 0, 0, true))
+            || info.first_summary() != Some((0, 0, 0, true))
         {
             return Err("VERIFY FAILED");
         }

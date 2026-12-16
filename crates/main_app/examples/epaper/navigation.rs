@@ -1,7 +1,8 @@
 //! Buttons are sampled while the display is busy. Only the latest
 //! destination needs to be rendered once the current refresh finishes.
 
-use super::storage::{Info, Name, Result, Storage};
+use super::inspection::{Field, IMUS};
+use super::storage::{Info, Name, Result, Storage, Totals};
 use embedded_sdmmc::BlockDevice;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -15,6 +16,8 @@ pub enum Page {
     Recording,
     Stopped,
     Readback,
+    Imu(usize),
+    Pressure,
     Info,
     Diagnostics,
     Settings,
@@ -31,6 +34,8 @@ pub struct Menu {
     pub output: Name,
     pub saved_row: usize,
     pub info: Info,
+    pub totals: Totals,
+    frame_row: usize,
     pub retake: bool,
     pub in_trash: bool,
     pub count: usize,
@@ -52,6 +57,8 @@ impl Menu {
             Page::Home => "LEGDAY  HOME",
             Page::Files => "BROWSE RECORDINGS",
             Page::File | Page::Info | Page::Readback => self.selected.text(),
+            Page::Imu(i) => IMUS[i],
+            Page::Pressure => "PRESSURE ADC",
             Page::New => "NEW RECORDING",
             Page::Replace => "RE-RECORD",
             Page::Recording => "WRITING TO SD",
@@ -65,7 +72,7 @@ impl Menu {
         }
     }
 
-    fn items(self) -> &'static [&'static str] {
+    fn items(&self) -> &'static [&'static str] {
         match self.page {
             Page::Home => &[
                 "NEW RECORDING",
@@ -96,11 +103,12 @@ impl Menu {
         match self.page {
             Page::Files => self.count + 1,
             Page::Trash => self.trashed + 1,
+            _ if !self.fields().is_empty() => self.fields().len(),
             _ => self.items().len(),
         }
     }
 
-    pub fn item(&self, i: usize) -> &str {
+    pub(super) fn item(&self, i: usize) -> &str {
         if matches!(self.page, Page::Files | Page::Trash) && i > 0 {
             self.window[i - self.first_visible()].text()
         } else {
@@ -179,7 +187,10 @@ impl Menu {
                 }
             }
             Page::File => match self.row {
-                0 => self.open(Page::Info, 0),
+                0 => {
+                    self.totals = sd.totals(self.selected, &self.info)?;
+                    self.open(Page::Info, 0);
+                }
                 1 => self.open(Page::Readback, 0),
                 2 => {
                     self.output = sd.catalog.next_name()?;
@@ -223,7 +234,15 @@ impl Menu {
             }
             Page::Stopped | Page::Error => self.open(Page::Home, 0),
             Page::Info => self.open(Page::File, 0),
-            Page::Readback => self.open(Page::File, 1),
+            Page::Readback => {
+                self.frame_row = self.row;
+                match self.fields()[self.row] {
+                    Field::Imu(i) => self.open(Page::Imu(i), 0),
+                    Field::Pressure => self.open(Page::Pressure, 0),
+                    _ => self.open(Page::File, 1),
+                }
+            }
+            Page::Imu(_) | Page::Pressure => self.open(Page::Readback, self.frame_row),
             Page::Diagnostics => self.open(Page::Home, 2),
             Page::Settings => match self.row {
                 0 => self.invert = !self.invert,
@@ -280,10 +299,10 @@ impl Navigation {
         }
     }
 
-    pub fn settle(&mut self, shown: Menu) -> bool {
+    pub fn settle(&mut self, shown: &Menu) -> bool {
         // Navigation cancels a queued Select. Wait until its row has actually
         // been drawn before entering it, even when waking from deep sleep.
-        if self.select_queued && shown == self.target && self.raw == 0 && self.stable == 0 {
+        if self.select_queued && *shown == self.target && self.raw == 0 && self.stable == 0 {
             self.select_queued = false;
             return true;
         }

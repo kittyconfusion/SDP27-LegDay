@@ -140,7 +140,7 @@ fn clock(seconds: u64) -> [u8; 8] {
 
 // Called from the idle loop and during e-paper BUSY. Use the same clock and
 // final elapsed time as the menu so a slow e-paper update never adds seconds.
-pub fn sync(screen: &mut Option<Oled>, menu: Menu, now: u64, asleep: bool) {
+pub fn sync(screen: &mut Option<Oled>, menu: &Menu, now: u64, asleep: bool) {
     let Some(oled) = screen else { return };
     let status = match menu.page {
         Page::Recording => Status::Running(now.saturating_sub(menu.start_ms) / 1000),

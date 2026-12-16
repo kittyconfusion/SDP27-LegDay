@@ -29,7 +29,7 @@ Since v6 the two buttons use J10 pins 2 and 4. With power disconnected, remove t
 
 The [Nano schematic](https://docs.arduino.cc/resources/schematics/ABX00083-schematics.pdf) shows Q1 driving the D13 LED. It should light while Previous is pressed. The resistors limit current if a different firmware configures a pin as an output. The existing production recorder still drives D13 as an LED and reads D8 as a switch. Use the menu example for this wiring and disconnect the original D8 switch.
 
-## v7 demo for Nathan
+## v8 demo for Nathan
 
 This breadboard uses the original KiCad wiring. **Include `--features sd-right-facing`** for this setup. The two displays use SPI3 and I²C0. The SD breakout uses SPI2, initially at 400 kHz and then 4 MHz. A0–A3 stay free.
 
@@ -50,9 +50,19 @@ cargo run --locked --offline --release -p sdp27-leg-day --example epaper-menu --
 1. Wait for **LEGDAY HOME**. D8 moves down, D13 moves up, pressing and releasing both selects. Only four rows fit. Press Next again to scroll to the fifth.
 2. Choose **New Recording → Start Demo**. The OLED shows elapsed time while the Nano writes a new `DEMO0001.LEG` or the next available number. Start requires a second selection. No files are created at boot.
 3. Choose **Stop and Save**. Wait for **Saved to SD** before powering down. The writer flushes the last padded block, closes the file, reopens it and checks the length, header and first synthetic frame. An error may leave a partial file. Keep the card inserted until power is off.
-4. Choose **Home → Browse Recordings**. The browser shows real root-level FAT short names, up to 512 visible ASCII .LEG entries including trashed names. Demo takes appear first. Back sits above the first file. Select a take to see **File Information** (size, NW block size and sample rate) or **First Frame** (sequence and decimal validity masks). Older takes without NW are labeled and use a 12 KiB block assumption for the preview. First Frame is a preview only.
+4. Choose **Home → Browse Recordings**. The browser shows real root-level FAT short names, up to 512 visible ASCII .LEG entries including trashed names. Demo takes appear first. Back sits above the first file. Select a take and open **File Information** or **First Frame**. Use D8 and D13 to scroll. The bar at the right shows where you are in the list.
 5. For a safe retake demonstration choose a DEMO file, then **Re-record → Start Retake**. Cancel is selected initially. Stop and Save creates a new numbered demo file and puts the original in Trash after the new one passes the reopen checks.
 6. **Move to Trash → Confirm Trash** removes a file from the browser. **Home → Trash → filename → Restore** brings it back. Both default to Cancel. The Trash menu is below Settings. The Back action in the file menu is below Move to Trash.
+
+### Inspect a take without writing to the card
+
+Press and release both buttons on a row marked `>` to open its detail page. Select Back or any plain value to return one level. Returning from an IMU or pressure page puts the cursor back on the same row. The inspector reads only the first sample for sensor details.
+
+- **File Information** shows the nominal rate, block size, file size, block and frame counts, first-to-last timestamp span in whole milliseconds, block length check, format and header/frame sizes. Only the NW signature, block size and nominal rate come from the 16-byte header. A legacy file assumes 12 KiB blocks and 120-byte frames, with no guessed sample rate.
+- The frame count uses each block's big-endian used length, excluding its two length bytes and the padding. `BLOCK LENGTHS OK` checks the layout only. It says nothing about sensor quality. A truncated or malformed block suppresses the totals. For more than 1,024 blocks the inspector skips the scan to bound the time spent on synchronous card reads. Use the Mac decoder for those files.
+- **First Frame** shows sequence, binary IMU and pressure masks, whole seconds plus remaining microseconds of the MCU timestamp, status flags in hex and orientation source or synthetic marker. The rightmost mask bit is slot 0. A mask of `1111` is decimal 15.
+- **IMU 1–4** correspond to slots 0–3 in order. NP means non-prosthetic, P means prosthetic. Each side lists upper then lower. Check freshness before interpreting raw accelerometer and gyroscope counts. QX, QY and QZ are the signed Q30 integers stored in the file. QW is not stored. Quaternion availability follows the decoder's freshness and orientation-source bits.
+- **Pressures** shows A0–A3 as raw ADC counts. Sampled means the channel's bit is set. The current recorder sets all four bits even with no pressure sensors attached.
 
 **Trash is reversible.** The card keeps the original .LEG data. A zero-byte `LEGTRASH/<basename>.DEL` marker controls visibility. Restore removes only the marker. This avoids losing takes or leaking allocated clusters through the current SD library's unlink operation. Trash does not reclaim space. The files remain visible on a computer, so exclude trashed takes and all DEMO files from training. Remove matching markers if manually deleting or renaming files on the Mac.
 
@@ -64,7 +74,7 @@ To decode a demonstration after powering down and mounting the card on the Mac, 
 python3 tools/decode_leg.py "/Volumes/NO NAME/DEMO0001.LEG" -o /tmp/DEMO0001.csv
 ```
 
-**December 15 bench test.** The spare Nano mounted a 31,268,536,320-byte card with 20 recordings. Files 18–20 had NW headers at 225 Hz and 17 was headerless. Tim confirmed D8, D13, Select and the live file list. The first new take, DEMO0001.LEG, closed with 1,694 generated frames and 208,912 bytes. The reopen check passed. Separate tests on disposable FAT16 and FAT32 disk images exercised cancel, retake, trash, restore and legacy preview. The Python decoder read 2,250 synthetic frames in 23 blocks for a ten-second test file.
+**December 15 v7 bench test.** The spare Nano mounted a 31,268,536,320-byte card with 20 recordings. Files 18–20 had NW headers at 225 Hz and 17 was headerless. Tim confirmed D8, D13, Select and the live file list. The first new take, DEMO0001.LEG, closed with 1,694 generated frames and 208,912 bytes. The reopen check passed. Separate tests on disposable FAT16 and FAT32 disk images exercised cancel, retake, trash, restore and legacy preview. The Python decoder read 2,250 synthetic frames in 23 blocks for a ten-second test file.
 
 ### Display behavior
 
@@ -104,6 +114,27 @@ Earlier builds used different windows for the cursor, file highlight and page ch
 To check for stale pages, enter Sensor Diagnostics and select Back. Home should return with Sensor Diagnostics highlighted. Tap D13, then D8. The arrow should visit Browse Recordings and return to Sensor Diagnostics while the title stays on Home. In serial, a D8 tap alone prints `Released D13=false D8=true`. Only a two-button release should print both flags true. Compare the `Ready` page with the title on the panel after each refresh.
 
 The controller stores the image in RAM. Command 0x20 starts the physical update. Keep panel power and reset stable until BUSY clears. A Nano restart can also reset the display, so the visible image cannot confirm a recording is still active. A completed image persists after power-off. [Waveshare V4 register and update sequences](https://files.waveshare.com/upload/a/af/2.9-inch-e-Paper-%28B%29--V4-user-manual.pdf)
+
+### Color and RAM on the v8 breadboard
+
+The December 15 v8 flash logged 77.432 ms to send both color planes at 1 MHz and 16.207 s from refresh activation to BUSY release. This measures the controller, not the duration of visible flickering. The two post-refresh writes that prepare the next partial update are outside that SPI measurement. Normal menu updates take about 32 ms to send and 1.42 s to refresh.
+
+Keep red for a fixed label such as DEMO. A static red warning symbol can stay in the right margin while a black arrow or box next to it changes. Show a fault immediately on the OLED, then in black on the e-paper. Wait until recording has stopped before doing a color redraw for a persistent fault. [Waveshare's V4 manual](https://www.waveshare.com/wiki/2.9inch_e-Paper_Module_%28B%29_Manual) describes black-and-white partial updates. Its [Python driver](https://github.com/waveshareteam/e-Paper/blob/master/RaspberryPi_JetsonNano/python/lib/waveshare_epd/epd2in9b_V4.py) also has a fast color sequence. We have not measured that sequence on this panel.
+
+Measured December 16 from the v8 Xtensa release build with `sd-right-facing`, using Rust type layouts and the ELF symbol and section tables.
+
+| Object | Bytes | Included |
+|---|---:|---|
+| E-paper image cell | 4,737 | One 296 × 128 bitmap at one bit per pixel, reused for both planes, plus the cell flag |
+| E-paper Panel | 6 | SPI and pin handles |
+| OLED object | 1,120 | Includes the 1,024-byte bitmap, interface and display state |
+| **Direct display objects** | **5,863** | **5.73 KiB** |
+| SD recording block cell | 12,296 | Includes 12,288 bytes for one padded block |
+| File catalog cell | 6,156 | 512 names and bookkeeping |
+
+The whole example has 24,880 bytes of `.data` and 6,260 bytes of `.bss`. These already include the three static cells above. Other costs include 5,872 bytes of RAM code, 1,024 bytes of vectors and the live stack. The OLED is local. One Navigation object is 336 bytes and each Menu snapshot is 320 bytes. Object sizes do not give peak stack usage. Measure that on the integrated tasks before sizing their stacks.
+
+The example does not link the CNN. For the current `demo.ldm`, the model API reports 82,636 scratch bytes with the default column budget. With 12,000 bytes of input, 24 bytes of logits and a 27,000-byte window, those buffers total 121,660 bytes. If the 149,336-byte model is copied into RAM, the subtotal becomes 270,996 bytes before alignment, metadata and stacks. The older measurements in `docs/classifier.md` used a smaller column budget. Avoid duplicating the recorder's block buffer when integrating the UI.
 
 ## Decisions to revisit with the team
 

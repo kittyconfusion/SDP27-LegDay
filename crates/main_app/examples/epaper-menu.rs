@@ -3,6 +3,8 @@
 
 //! Standalone display demo. D8 and D13 each close to 3V3 through 1 kΩ.
 //! Real FAT files, synthetic frames. No IMU or pressure hardware is sampled.
+#[path = "epaper/inspection.rs"]
+mod inspection;
 #[path = "epaper/navigation.rs"]
 mod navigation;
 #[path = "epaper/oled.rs"]
@@ -19,7 +21,7 @@ use esp_hal::{
 };
 use legday_core::leg_file::RecordingBlock;
 use navigation::{Menu, NEXT, Navigation, PREV, Page};
-use storage::{Catalog, Header, Storage};
+use storage::{Catalog, Storage};
 static CATALOG: ConstStaticCell<Catalog> = ConstStaticCell::new(Catalog::new());
 static BLOCK: ConstStaticCell<RecordingBlock> = ConstStaticCell::new(RecordingBlock::new());
 
@@ -54,6 +56,7 @@ fn glyph(ch: u8) -> [u8; 5] {
         b'7' => [1, 113, 9, 5, 3],
         b'8' => [54, 73, 73, 73, 54],
         b'9' => [38, 73, 73, 73, 62],
+        b'>' => [0, 65, 34, 20, 8],
         b':' => [0, 54, 54, 0, 0],
         b'-' => [8, 8, 8, 8, 8],
         b'B' => [127, 73, 73, 73, 54],
@@ -118,16 +121,23 @@ impl Frame {
         self.text(26 + 12 * label.len(), y, itoa::Buffer::new().format(n));
     }
 
-    fn menu(&mut self, menu: Menu) {
+    fn menu(&mut self, menu: &Menu) {
         self.0.fill(0xff);
         self.text(8, 7, menu.title());
+        let suffix = match menu.page {
+            Page::Info => " INFO",
+            Page::Readback => " FIRST",
+            _ => "",
+        };
+        self.text(8 + 12 * menu.title().len(), 7, suffix);
         for x in 6..290 {
             self.dot(x, 26);
             self.dot(x, 27);
         }
         let first = menu.first_visible();
         for i in (first..menu.len()).take(4) {
-            let item = menu.item(i);
+            let line = menu.line(i);
+            let item = line.text();
             let y = 32 + (i - first) * 24;
             self.text(26, y + 5, item);
             if i == menu.row {
@@ -144,6 +154,18 @@ impl Frame {
                         for byte in &mut self.0[start..start + 3] {
                             *byte = !*byte;
                         }
+                    }
+                }
+            }
+        }
+        // Four rows fit. The thumb shows where the cursor is in a longer list.
+        if menu.len() > 4 {
+            let top = 33 + (menu.row * 80) / (menu.len() - 1);
+            for y in 33..127 {
+                self.dot(242, y);
+                if (top..top + 14).contains(&y) {
+                    for x in 240..244 {
+                        self.dot(x, y);
                     }
                 }
             }
@@ -171,25 +193,6 @@ impl Frame {
                 }
             }
             Page::Files | Page::Trash if menu.len() == 1 => self.text(26, 85, "NO FILES"),
-            Page::Info => {
-                match menu.info.header {
-                    Header::Nw { block, hz } => {
-                        self.number(61, "NW HZ ", hz as u32);
-                        self.number(85, "BLOCK ", block as u32);
-                    }
-                    Header::Legacy => self.text(26, 61, "NO NW HEADER"),
-                    Header::Invalid => self.text(26, 61, "INVALID NW HEADER"),
-                }
-                self.number(109, "BYTES ", menu.info.bytes);
-            }
-            Page::Readback => match menu.info.first {
-                Some((seq, imu, pressure, synthetic)) => {
-                    self.number(61, if synthetic { "DEMO SEQ " } else { "SEQ " }, seq);
-                    self.number(85, "IMU MASK ", imu as u32);
-                    self.number(109, "FSR MASK ", pressure as u32);
-                }
-                None => self.text(26, 85, "NO VALID FRAME"),
-            },
             Page::Confirm => {
                 self.text(26, 85, menu.selected.text());
                 self.text(26, 109, "RECOVERABLE");
@@ -219,7 +222,7 @@ impl Frame {
 fn base(
     panel: &mut Panel,
     frame: &mut Frame,
-    menu: Menu,
+    menu: &Menu,
     mut poll: impl FnMut(),
 ) -> Result<(), &'static str> {
     panel.initialize()?;
@@ -256,7 +259,7 @@ const MENU_WIDTH: usize = 244;
 fn update(
     panel: &mut Panel,
     frame: &mut Frame,
-    requested: Menu,
+    requested: &Menu,
     mut poll: impl FnMut(),
 ) -> Result<(), &'static str> {
     frame.menu(requested);
@@ -288,7 +291,7 @@ fn update(
     Ok(())
 }
 
-const BUILD: &str = "LEGDAY HOME v7 / ROT180";
+const BUILD: &str = "LEGDAY HOME v8 / ROT180";
 
 #[derive(Debug, PartialEq, Eq)]
 enum DisplayState {
@@ -316,7 +319,12 @@ fn run(
                 sd.catalog.count, sd.catalog.trashed
             );
             for name in sd.catalog.list(false).iter().take(4) {
-                println!("SD {} {:?}", name.text(), sd.info(*name));
+                println!(
+                    "SD {} {:?}",
+                    name.text(),
+                    sd.info(*name)
+                        .map(|info| (info.bytes, info.header, info.first_summary()))
+                );
             }
         }
         Err(e) => println!("SD scan: {}", e),
@@ -349,7 +357,7 @@ fn run(
         }
         let now = boot.elapsed().as_millis();
         let mut result = Ok(());
-        if state != DisplayState::RetryOnPress && nav.settle(shown) {
+        if state != DisplayState::RetryOnPress && nav.settle(&shown) {
             result = nav.target.select(&mut sd, now);
             if result.is_ok() {
                 match nav.target.page {
@@ -361,10 +369,14 @@ fn run(
                         "SD closed and verified {} frames={} {:?}",
                         nav.target.output.text(),
                         nav.target.frames,
-                        nav.target.info
+                        nav.target.info.first_summary()
                     ),
                     Page::File => {
-                        println!("SD {} {:?}", nav.target.selected.text(), nav.target.info)
+                        println!(
+                            "SD {} {:?}",
+                            nav.target.selected.text(),
+                            nav.target.info.first_summary()
+                        )
                     }
                     _ => {}
                 }
@@ -382,7 +394,12 @@ fn run(
 
         let requested = nav.target;
         let sleeping = state == DisplayState::Asleep && !redraw && requested == shown;
-        oled::sync(&mut screen, requested, boot.elapsed().as_millis(), sleeping);
+        oled::sync(
+            &mut screen,
+            &requested,
+            boot.elapsed().as_millis(),
+            sleeping,
+        );
         if redraw || (state != DisplayState::RetryOnPress && requested != shown) {
             redraw = false;
             let mut write_error = None;
@@ -392,7 +409,7 @@ fn run(
                         .tick(boot.elapsed().as_millis() - requested.start_ms)
                         .err();
                 }
-                oled::sync(&mut screen, requested, boot.elapsed().as_millis(), false);
+                oled::sync(&mut screen, &requested, boot.elapsed().as_millis(), false);
                 if let Some(action) = sample(&mut nav) {
                     nav.apply(action, shown.page);
                 }
@@ -400,13 +417,13 @@ fn run(
             println!(
                 "Drawing {:?} / {} from {:?}",
                 requested.page,
-                requested.item(requested.row),
+                requested.line(requested.row).text(),
                 state
             );
             let result = if state == DisplayState::Awake {
-                update(panel, frame, requested, poll)
+                update(panel, frame, &requested, poll)
             } else {
-                base(panel, frame, requested, poll)
+                base(panel, frame, &requested, poll)
             };
             if let Some(error) = write_error {
                 sd.abort();
@@ -427,7 +444,7 @@ fn run(
                     if requested.page == Page::Recording {
                         sd.abort();
                         nav.target.fail("DISPLAY ERROR");
-                        oled::sync(&mut screen, nav.target, boot.elapsed().as_millis(), false);
+                        oled::sync(&mut screen, &nav.target, boot.elapsed().as_millis(), false);
                     }
                 }
             }
