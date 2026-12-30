@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "SDP_Footprints")(type "KiCad")(uri "${KIPRJMOD}/Libraries/SDP_Footprints.pretty")(options "")(descr "SDP27 project-local footprints"))
+)

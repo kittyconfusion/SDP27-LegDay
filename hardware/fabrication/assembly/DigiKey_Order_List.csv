@@ -1,0 +1,15 @@
+Priority,For,Description,Manufacturer,Manufacturer Part Number,DigiKey Part Number,Qty,Notes
+Required,J10 (hand-solder),2x10 2.54mm right-angle header,Samtec,TST-110-04-G-D-RA,SAM10322-ND,5,1 per assembled board (set to match PCBA qty)
+Required,SW2 (hand-solder),4-position slide DIP switch,CTS,206-4,CT2064-ND,5,1 per assembled board. 206-4ST (sealed) also fits
+Required,J10 cable,2x10 female-female IDC cable 6in,Samtec,IDSD-10-D-06.00,IDSD-10-D-06.00-ND,2,1 + spare. Longer: IDSD-10-D-12.00. Verify pin-1 mapping to the other end
+Required,J6/J7/J11 (I2C/Qwiic),Flexible Qwiic cable 500mm (JST-SH 4-pin),SparkFun,PRT-17257,search MPN,4,Board-to-leg runs. Pick shorter Flexible Qwiic lengths for IMU daisy-chains
+Required,J4/J5 (FSRs),JST PH 3-pin to male header pigtail 200mm,Adafruit,3893,1528-2696-ND,4,2 + 2 spares. Cut header end off and solder to FSR leads + heat shrink
+Required,J2/J3 (SPI expansion),JST XH 3-pin housing,JST,XHP-3,455-2219-ND,6,Needs SXH contacts + crimp tool (or buy pre-crimped XH leads)
+Required,J2/J3 (SPI expansion),JST XH crimp contact 22-28AWG,JST,SXH-001T-P0.6,search MPN,24,Cut tape; ~4 per housing incl. spares
+Optional,J4/J5 (crimp route),JST PH 3-pin housing,JST,PHR-3,455-1126-ND,6,Only if crimping your own FSR cables instead of Adafruit 3893
+Optional,J4/J5 (crimp route),JST PH crimp contact 24-30AWG,JST,SPH-002T-P0.5S,455-1127CT-ND,24,Only with PHR-3 housings
+Optional,Crimping,Crimp tool for JST PH/XH/SH,Engineer,PA-09,search MPN,1,Borrow from ECE lab first if possible
+Recommended,A1 Nano socket,1x15 female header 2.54mm,Sullins,PPTC151LFBN-RC,search MPN,2,Per board. Makes the Nano removable instead of soldered
+Optional,J8 SD breakout socket,1x9 female header 2.54mm,Sullins,PPTC091LFBN-RC,search MPN,1,Per board. Only if you want the SD breakout removable
+Backup,SW1,2-position slide DIP switch,CTS,206-2,CT2062-ND,0,Only if JLC could not place SW1
+Supplies,Harness,26 AWG stranded silicone wire + heat shrink,Any,-,-,1,For FSR/SPI cable extensions
